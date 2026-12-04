@@ -1,6 +1,6 @@
 // 7.0: lógica de las pantallas (igual que Android): fechas, perfil, carpetas del paciente y agenda.
 
-const VERSION = '8.18.3';
+const VERSION = '8.19.0';
 
 // ------------------------------------------------------------------ fechas
 const Fecha = (() => {
@@ -135,6 +135,7 @@ const Preferencias = {
   cirujano: () => Almacen.pref('ajustes', 'cirujano'),
   medico: () => Almacen.pref('ajustes', 'medico'),
   grado: () => Almacen.pref('ajustes', 'grado'),
+  telefono: () => Almacen.pref('ajustes', 'telefono'),
   firma(nombre = Preferencias.medico(), grado = Preferencias.grado()) {
     if (!(nombre || '').trim()) return '';
     const g = grado === '' ? '' : grado === 'ESPECIALISTA' ? ' (E)' : ` (${grado})`;

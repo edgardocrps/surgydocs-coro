@@ -12,6 +12,8 @@ const Editor = (() => {
     switch (c.clave) {
       case 'CIRUJANO_GUARDIA': case 'ADJUNTO': case 'CITA_MEDICO': return Preferencias.cirujano() || c.inicial || '';
       case 'PROC_MEDICO': case 'BIO_MEDICO': return Preferencias.firma() || c.inicial || '';
+      case 'EG_RESIDENTE': return Preferencias.medico() || c.inicial || '';
+      case 'EG_TELEFONO': return Preferencias.telefono() || c.inicial || '';
       default: return c.inicial || '';
     }
   }

@@ -3,6 +3,7 @@ const App = (() => {
   let modulos = [];
   let actual = 0;
   let carpetaAbierta = null;
+  let porGuardias = false;      // 8.19 (SurgyDocs C)
   let filtroTexto = '';
   let filtroTipo = null;
   let diaAgenda = Fecha.hoy();
@@ -297,6 +298,10 @@ const App = (() => {
       chips.append(h('button.filtro' + (filtroTipo === tipo ? '.activo' : ''), { type: 'button', onclick: () => { filtroTipo = tipo; mostrar(1); } }, nombre));
     }
     c.append(chips);
+    if (INSTITUCION.clave === 'coro') {
+      c.append(h('div.filtros', h('button.filtro' + (porGuardias ? '.activo' : ''), { type: 'button', onclick: () => { porGuardias = !porGuardias; mostrar(1); } },
+        porGuardias ? '✓ AGRUPADO POR GUARDIAS' : 'AGRUPAR POR GUARDIAS')));
+    }
     c.append(subtitulo('Carpetas', ['Recibir paciente', recibirPaciente]));
     const lista = h('div');
     c.append(lista);
@@ -309,6 +314,26 @@ const App = (() => {
       const items = Carpetas.agrupar(Almacen.listar()).filter((cp) => (filtroTipo == null || (filtroTipo === 'ELECTIVOS' ? cp.tipos.some((t) => Carpetas.ELECTIVOS.includes(t)) : cp.tipos.includes(filtroTipo))) &&
         (!f || cp.docs.some((d) => Carpetas.claveNombre(d.nombre).includes(nf)) || (ds && cp.docs.some((d) => digitos(d.cedula).includes(ds)))));
       if (!items.length) { lista.append(vacio(carpetas.length ? 'NINGÚN PACIENTE COINCIDE CON LA BÚSQUEDA.' : 'AÚN NO HAY PACIENTES GUARDADOS.')); return; }
+      if (INSTITUCION.clave === 'coro' && porGuardias) {
+        // la guardia de la fecha D va de las 7:00 AM de D a las 7:00 AM del día siguiente; el paciente cuenta desde su primer documento
+        const guardias = new Set(Agenda.todos().filter((e) => e.tipo === 'GUARDIA').map((e) => e.fecha));
+        const grupos = new Map(); const sin = [];
+        for (const cp of items) {
+          const t = Math.min(...cp.docs.map((d) => Number(d.id) || d.modificado));
+          const d = new Date(t - 7 * 3600000);
+          const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          if (guardias.has(dia)) { if (!grupos.has(dia)) grupos.set(dia, []); grupos.get(dia).push(cp); } else sin.push(cp);
+        }
+        for (const dia of [...grupos.keys()].sort().reverse()) {
+          lista.append(subtitulo(`GUARDIA ${Fecha.dmaIso(dia)} · ${grupos.get(dia).length} PACIENTES`));
+          for (const cp of grupos.get(dia)) lista.append(tarjetaCarpeta(cp));
+        }
+        if (sin.length) {
+          if (grupos.size) lista.append(subtitulo(`SIN GUARDIA · ${sin.length} PACIENTES`));
+          for (const cp of sin) lista.append(tarjetaCarpeta(cp));
+        }
+        return;
+      }
       for (const cp of items) lista.append(tarjetaCarpeta(cp));
     }
     llenar();
@@ -633,6 +658,8 @@ const App = (() => {
     c.append(subtitulo('Perfil del médico'));
     const nombre = h('input.campo', { type: 'text', placeholder: 'EJ: DRA. PÉREZ' }); nombre.value = Preferencias.medico();
     const cir = h('input.campo', { type: 'text', placeholder: 'EJ: DRA. RODRÍGUEZ' }); cir.value = Preferencias.cirujano();
+    const coroTel = typeof INSTITUCION !== 'undefined' && INSTITUCION.clave === 'coro';
+    const tel = h('input.campo', { type: 'tel', placeholder: 'EJ: 0414-1234567' }); tel.value = Preferencias.telefono() || '';
     for (const x of [nombre, cir]) { x.setAttribute('autocapitalize', 'characters'); x.addEventListener('input', () => { x.value = x.value.toLocaleUpperCase('es'); }); }
     let grado = Preferencias.grado();
     const filaGrado = h('div.grados');
@@ -645,10 +672,11 @@ const App = (() => {
     pintar();
     c.append(tarjeta(h('div.etiqueta', 'SU NOMBRE (COMO FIRMA LAS NOTAS)'), nombre, h('div.etiqueta', 'GRADO'), filaGrado,
       h('div.etiqueta', 'CIRUJANO DE GUARDIA / ADJUNTO POR DEFECTO'), cir,
+      ...(coroTel ? [h('div.etiqueta', 'TELÉFONO (SALE EN EL RESUMEN DE EGRESO)'), tel] : []),
       h('p.nota', 'Su nombre y grado se escriben solos en "Realizado por" (notas de procedimiento) y "Médico remitente" (biopsias). ' +
         'El cirujano va en "Se comenta caso con", la cita del egreso y el adjunto de las interconsultas. Puede cambiarlos en cada documento.'),
       boton('Guardar', 'guardar', 'cian ancho', async () => {
-        await Almacen.ponerPref('ajustes', { medico: mayus(nombre.value.trim()), grado, cirujano: mayus(cir.value.trim()) });
+        await Almacen.ponerPref('ajustes', { medico: mayus(nombre.value.trim()), grado, cirujano: mayus(cir.value.trim()), telefono: tel.value.trim() });
         const f = Preferencias.firma();
         aviso('Perfil guardado' + (f ? ': ' + f : ''));
       })));
