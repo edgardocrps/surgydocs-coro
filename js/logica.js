@@ -1,6 +1,6 @@
 // 7.0: lógica de las pantallas (igual que Android): fechas, perfil, carpetas del paciente y agenda.
 
-const VERSION = '8.19.1';
+const VERSION = '8.19.2';
 
 // ------------------------------------------------------------------ fechas
 const Fecha = (() => {
@@ -289,7 +289,7 @@ const Carpetas = (() => {
     return orden[0] || null;
   }
 
-  return { HOSPITALIZACION, DOCUMENTOS, HERRAMIENTAS, ELECTIVOS, claveNombre, agrupar, fecha, lineaDeTiempo, origenPara };
+  return { HOSPITALIZACION, DOCUMENTOS, HERRAMIENTAS, ELECTIVOS, claveNombre, agrupar, fecha, lineaDeTiempo, origenPara, TIPOS_HISTORIA: HC };
 })();
 
 // ------------------------------------------------------------------ agenda (Agenda.kt)

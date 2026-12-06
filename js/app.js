@@ -3,7 +3,8 @@ const App = (() => {
   let modulos = [];
   let actual = 0;
   let carpetaAbierta = null;
-  let porGuardias = false;      // 8.19 (SurgyDocs C)
+  let porGuardias = INSTITUCION.clave === 'coro';      // 8.19 (SurgyDocs C): carpetas por guardia, se puede apagar
+  const guardiaAbierta = new Map();
   let filtroTexto = '';
   let filtroTipo = null;
   let diaAgenda = Fecha.hoy();
@@ -324,14 +325,17 @@ const App = (() => {
           const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
           if (guardias.has(dia)) { if (!grupos.has(dia)) grupos.set(dia, []); grupos.get(dia).push(cp); } else sin.push(cp);
         }
-        for (const dia of [...grupos.keys()].sort().reverse()) {
-          lista.append(subtitulo(`GUARDIA ${Fecha.dmaIso(dia)} · ${grupos.get(dia).length} PACIENTES`));
-          for (const cp of grupos.get(dia)) lista.append(tarjetaCarpeta(cp));
-        }
-        if (sin.length) {
-          if (grupos.size) lista.append(subtitulo(`SIN GUARDIA · ${sin.length} PACIENTES`));
-          for (const cp of sin) lista.append(tarjetaCarpeta(cp));
-        }
+        const dias = [...grupos.keys()].sort().reverse();
+        const buscando = !!f;
+        const carpetaGuardia = (clave, titulo, l, porDefecto) => {
+          const abierta = buscando || (guardiaAbierta.has(clave) ? guardiaAbierta.get(clave) : porDefecto);
+          lista.append(h('button.carpeta-guardia', { type: 'button', onclick: () => { guardiaAbierta.set(clave, !abierta); llenar(); } },
+            h('span.carpeta-guardia-t', (abierta ? '▾  ' : '▸  ') + titulo), h('span.carpeta-guardia-n', String(l.length))));
+          if (abierta) for (const cp of l) lista.append(tarjetaCarpeta(cp));
+        };
+        dias.forEach((dia, n) => carpetaGuardia(dia, `GUARDIA ${Fecha.largo(dia)} ${dia.slice(0, 4)}`, grupos.get(dia), n === 0));
+        // los pacientes de días sin guardia salen sueltos, sin carpeta, debajo de las carpetas de guardia
+        for (const cp of sin) lista.append(tarjetaCarpeta(cp));
         return;
       }
       for (const cp of items) lista.append(tarjetaCarpeta(cp));
@@ -431,7 +435,15 @@ const App = (() => {
     if (!origen) return nuevaHistoria(tipo);
     // 6.1: la evolución lleva la NPT más reciente del paciente (hidratación ajustada + nutrición parenteral)
     const npt = cp.docs.filter((x) => x.tipo === 'NPT').sort((a, b) => b.modificado - a.modificado)[0];
-    const extra = tipo === 'EVOLUCION' && npt && npt.id !== origen.id ? await Nucleo.ordenesNpt(Almacen.cargar(npt.id)) : {};
+    let extra = tipo === 'EVOLUCION' && npt && npt.id !== origen.id ? await Nucleo.ordenesNpt(Almacen.cargar(npt.id)) : {};
+    // 8.19 (Coro): si la evolución sale de una nota, el examen físico se toma de la historia de la carpeta
+    if (INSTITUCION.clave === 'coro' && tipo === 'EVOLUCION' && origen.tipo !== 'EVOLUCION' && !Carpetas.TIPOS_HISTORIA.includes(origen.tipo)) {
+      const hc = cp.docs.filter((x) => Carpetas.TIPOS_HISTORIA.includes(x.tipo)).sort((a, b) => a.modificado - b.modificado)[0];
+      if (hc) {
+        const ef = await Nucleo.traspaso({ ...Almacen.cargar(hc.id), __ID__: hc.id }, tipo, Preferencias.cirujano());
+        for (const k of Object.keys(ef)) if (k.startsWith('PF_') && !(k in extra)) extra = { ...extra, [k]: ef[k] };
+      }
+    }
     crearDesde(origen, tipo, extra);
   }
 
