@@ -1,6 +1,6 @@
 // 7.0: lógica de las pantallas (igual que Android): fechas, perfil, carpetas del paciente y agenda.
 
-const VERSION = '8.20.0';
+const VERSION = '8.21.0';
 
 // ------------------------------------------------------------------ fechas
 const Fecha = (() => {
@@ -93,6 +93,8 @@ const NombreArchivo = (() => {
     RESP_IC: 'RESPUESTA IC', NOTA_CG: 'NOTA CG', MATERIALES: 'LISTA DE MATERIALES', INFORME: 'INFORME MÉDICO',
     REFERENCIA: 'INFORME DE ESTUDIO', SOLICITUDES: 'SOLICITUDES', CONSENTIMIENTO: 'CONSENTIMIENTO',
     PROCEDIMIENTO: 'PROCEDIMIENTO', CURVAS: 'CURVAS', DAMERO: 'DAMERO', NPT: 'NUTRICIÓN PARENTERAL', BALANCE: 'BALANCE HÍDRICO', ELECTIVO: 'HC ELECTIVO', ELECTIVO_URO: 'HC ELECTIVO UROLOGÍA', ELECTIVO_ORL: 'HC ELECTIVO ORL',
+    EVAL_SEMINARIO: 'EVALUACIÓN SEMINARIO', EVAL_FICHAS: 'EVALUACIÓN FICHAS', EVAL_REVISTA: 'EVALUACIÓN REVISTA MÉDICA', EVAL_GUARDIA: 'EVALUACIÓN GUARDIA', EVAL_PROCEDIMIENTOS: 'EVALUACIÓN PROCEDIMIENTOS', SIGNOS_VITALES: 'CONTROL SIGNOS VITALES',
+    CURVA_TERMICA: 'CURVA TÉRMICA', CURVA_GASTO: 'CURVA DE GASTO', DAMERO_BLANCO: 'DAMERO EN BLANCO',
   };
   // Solo letras (con tildes y Ñ), números y espacios: ningún guion ni símbolo
   const limpio = (t) => (t || '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLocaleUpperCase('es');
@@ -115,7 +117,11 @@ const NombreArchivo = (() => {
       }
       case 'REFERENCIA': r = (d('ref_estudio') === 'TOMOGRAFÍA' && corto(d('ref_tac'))) || corto(d('ref_estudio')); break;
       case 'SOLICITUDES': case 'CONSENTIMIENTO': case 'EGRESO': case 'ELECTIVO': case 'ELECTIVO_URO': case 'ELECTIVO_ORL': r = corto(d('INTERVENCION')) || dx(); break;
-      case 'CURVAS': case 'NPT': case 'BALANCE': case 'RECIPE': case 'DAMERO': r = ''; break;
+      case 'CURVAS': case 'NPT': case 'BALANCE': case 'RECIPE': case 'DAMERO': case 'SIGNOS_VITALES': case 'CURVA_TERMICA': case 'DAMERO_BLANCO': r = ''; break;
+      case 'CURVA_GASTO': r = [limpio(d('cur_tipos')), limpio(d('cur_gasto_de'))].filter(Boolean).join(' '); break;
+      case 'EVAL_SEMINARIO': case 'EVAL_FICHAS': case 'EVAL_REVISTA': case 'EVAL_GUARDIA': case 'EVAL_PROCEDIMIENTOS':
+        r = [limpio(d('EV_FECHA')), limpio(d('EV_MATERIA')), limpio(d('EV_TEMA'))].filter(Boolean).join(' ');
+        break;
       default: r = dx();
     }
     return (r || '').slice(0, 70).trim();
@@ -123,7 +129,13 @@ const NombreArchivo = (() => {
 
   /** d: función clave -> valor del campo. etiqueta: reemplaza al tipo (p. ej. la presentación del electivo). */
   function armar(tipo, paciente, d, nombreModulo, extension = 'docx', etiqueta = null) {
-    const partes = [limpio(etiqueta || ETIQUETAS[tipo] || nombreModulo), limpio(paciente).slice(0, 60).trim() || 'SIN NOMBRE', detalle(tipo, d, nombreModulo)];
+    const base = limpio(etiqueta || ETIQUETAS[tipo] || nombreModulo);
+    const det = detalle(tipo, d, nombreModulo);
+    const esDir = tipo === 'EVAL_SEMINARIO' || tipo === 'EVAL_FICHAS' || tipo === 'EVAL_REVISTA' || tipo === 'EVAL_GUARDIA' || tipo === 'EVAL_PROCEDIMIENTOS'
+      || tipo === 'CURVA_TERMICA' || tipo === 'CURVA_GASTO' || tipo === 'DAMERO_BLANCO';
+    const partes = esDir ? [base, det]
+      : ((tipo === 'SIGNOS_VITALES' || tipo === 'CURVAS' || tipo === 'DAMERO') && !limpio(paciente) ? [base, limpio(d('FECHA'))]
+        : [base, limpio(paciente).slice(0, 60).trim() || 'SIN NOMBRE', det]);
     return partes.filter(Boolean).join(' ') + '.' + extension;
   }
   return { armar, limpio };
@@ -140,6 +152,25 @@ const Preferencias = {
     if (!(nombre || '').trim()) return '';
     const g = grado === '' ? '' : grado === 'ESPECIALISTA' ? ' (E)' : ` (${grado})`;
     return mayus(nombre.trim()) + g;
+  },
+  grupoPostgrado() {
+    const m = {};
+    try {
+      for (let i = 1; i <= 8; i++) {
+        const k = 'EV_P' + i;
+        const v = (Almacen.pref('ajustes', 'postgrado_' + k) || '').trim();
+        if (v) m[k] = v;
+      }
+    } catch (_) {}
+    return m;
+  },
+  ponerGrupoPostgrado(datos) {
+    const obj = {};
+    for (let i = 1; i <= 8; i++) {
+      const k = 'EV_P' + i;
+      obj['postgrado_' + k] = mayus(((datos && datos[k]) || '').trim());
+    }
+    try { Almacen.ponerPref('ajustes', obj); } catch (_) {}
   },
 };
 
@@ -220,6 +251,15 @@ const INFO = {
   NPT: ['mod_npt', 'NUTRICIÓN PARENTERAL', 'GEB, GET, volúmenes, bolsa EVA y órdenes', '1–2 hojas: cálculo con su formato (GEB, GET, requerimientos, volúmenes, velocidad) e indicación; órdenes con hidratación ajustada'],
   EVOLUCION: ['mod_evolucion', 'EVOLUCIÓN', 'Evolución diaria y órdenes médicas', '2 hojas: evolución médica (días, diagnósticos, tratamiento, SOAP, plan) y órdenes médicas'],
   EGRESO: ['mod_egreso', 'EGRESO', 'Récipe, indicaciones, resumen y alta', '3 hojas: récipe, indicaciones, cita y reposo o referencia; resumen de egreso (original y copia); órdenes de alta'],
+  EVAL_SEMINARIO: ['mod_informe', 'SEMINARIO', 'Evaluación UNEFM de seminarios (hasta 8 personas)', '1 hoja horizontal: 8 participantes, fecha, materia, nombre de la actividad y criterios de ponderación'],
+  EVAL_FICHAS: ['mod_referencia', 'FICHAS / ARTÍCULOS', 'Presentación de fichas o artículos médicos (hasta 8 personas)', '1 hoja horizontal: 8 participantes, fecha, materia, tema y criterios de ponderación'],
+  EVAL_REVISTA: ['mod_evolucion', 'REVISTA MÉDICA', 'Evaluación UNEFM de revista médica (hasta 8 personas)', '1 hoja horizontal: 8 participantes, fecha, docentes evaluadores y criterios completos'],
+  EVAL_GUARDIA: ['mod_nota', 'GUARDIA', 'Evaluación UNEFM de guardia (hasta 8 personas)', '1 hoja horizontal: 8 participantes, fecha, docentes evaluadores y tabla de ponderación'],
+  EVAL_PROCEDIMIENTOS: ['mod_procedimiento', 'PROCEDIMIENTOS', 'Evaluación UNEFM de procedimientos médicos (hasta 8 personas)', '1 hoja horizontal completa: 8 participantes, criterios y rúbrica sin pasar a segunda hoja'],
+  SIGNOS_VITALES: ['mod_curvas', 'SIGNOS VITALES', 'Hoja de control de signos vitales con PVC', '1 hoja vertical: logos del hospital y postgrado, datos del paciente y tabla Fecha, Hora, TA, FC, FR, SatO2, Temp y PVC'],
+  CURVA_TERMICA: ['mod_curvas', 'CURVA TÉRMICA', 'Curva de temperatura en blanco lista para imprimir', '1 hoja horizontal (o 2 verticales) de papel milimetrado en blanco para llenar a mano'],
+  CURVA_GASTO: ['mod_curvas', 'CURVA DE GASTO', 'Gasto de 1500, 1200, 900, 600 o 300 a 0 cc lista para imprimir', '1 hoja horizontal (o 2 verticales) con escala elegida hasta 0 cc lista para llenar a mano'],
+  DAMERO_BLANCO: ['mod_curvas', 'DAMERO EN BLANCO', 'Damero de laboratorios limpio para imprimir y llenar a mano', '1 hoja vertical: damero completo de laboratorios en blanco listo para imprimir sin llenar datos'],
 };
 const info = (id) => { const i = INFO[id]; return i ? { icono: i[0], corto: i[1], desc: i[2], hojas: i[3] } : { icono: 'formatos', corto: id, desc: '', hojas: '' }; };
 
@@ -229,6 +269,11 @@ const Carpetas = (() => {
   const HOSPITALIZACION = CORO ? ['NOTA', 'EVOLUCION', 'PROCEDIMIENTO', 'CURVAS', 'EGRESO'] : ['NOTA', 'EVOLUCION', 'PROCEDIMIENTO', 'CURVAS', 'NPT', 'EGRESO'];
   const HERRAMIENTAS = CORO ? ['BALANCE', 'QUEMADOS', 'RENAL', 'IMC', 'NPT'] : ['BALANCE', 'LIQUIDOS', 'ESCALAS', 'ELECTROLITOS', 'RENAL', 'QUEMADOS', 'DOSIS', 'IMC', 'TROMBOSIS', 'PREOP', 'HIGADO', 'GRAVEDAD', 'TRAUMA', 'REPOSICION', 'CONVERSION', 'NUTRICION', 'HDA', 'ABDOMEN', 'LESIONES', 'HERIDAS'];
   const DOCUMENTOS = ['RESP_IC', 'NOTA_CG', 'SOLICITUDES', 'CONSENTIMIENTO', 'INFORME', 'REFERENCIA', 'MATERIALES', 'RECIPE', 'DAMERO'];
+  const EVALUACIONES = ['EVAL_SEMINARIO', 'EVAL_FICHAS', 'EVAL_REVISTA', 'EVAL_GUARDIA', 'EVAL_PROCEDIMIENTOS'];
+  const IMPRIMIBLES_DIRECTO = ['CURVA_TERMICA', 'CURVA_GASTO', 'DAMERO_BLANCO'];
+  const FORMATOS_CORO = CORO ? [...EVALUACIONES, 'SIGNOS_VITALES', ...IMPRIMIBLES_DIRECTO] : [];
+  const esEvaluacion = (t) => EVALUACIONES.includes(t);
+  const esDirecto = (t) => EVALUACIONES.includes(t) || IMPRIMIBLES_DIRECTO.includes(t);
   const ELECTIVOS = CORO ? [] : ['ELECTIVO', 'ELECTIVO_URO', 'ELECTIVO_ORL'];
   const HC = ['APENDICITIS', 'COLICO_RENAL', 'BILIAR', 'POLITRAUMA', 'OBSTRUCCION', 'VASCULAR', 'PARED', 'INFECCIONES', 'COLOPROCT', 'MAMA', 'ELECTIVO', 'ELECTIVO_URO', 'ELECTIVO_ORL'];
 
@@ -289,7 +334,7 @@ const Carpetas = (() => {
     return orden[0] || null;
   }
 
-  return { HOSPITALIZACION, DOCUMENTOS, HERRAMIENTAS, ELECTIVOS, claveNombre, agrupar, fecha, lineaDeTiempo, origenPara, TIPOS_HISTORIA: HC };
+  return { HOSPITALIZACION, DOCUMENTOS, FORMATOS_CORO, EVALUACIONES, esEvaluacion, esDirecto, HERRAMIENTAS, ELECTIVOS, claveNombre, agrupar, fecha, lineaDeTiempo, origenPara, TIPOS_HISTORIA: HC };
 })();
 
 // ------------------------------------------------------------------ agenda (Agenda.kt)

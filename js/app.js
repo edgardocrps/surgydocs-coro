@@ -19,6 +19,7 @@ const App = (() => {
     ['Emergencia · nuevo ingreso', HISTORIAS()],
     ['Hospitalización', segPorIds(Carpetas.HOSPITALIZACION)],
     ['Documentos', segPorIds(Carpetas.DOCUMENTOS)],
+    ['Formatos', segPorIds(Carpetas.FORMATOS_CORO)],
     ['Herramientas', segPorIds(HerrOrden.ordenar(Carpetas.HERRAMIENTAS))],
     ['Electivos', segPorIds(Carpetas.ELECTIVOS)],
   ];
@@ -195,6 +196,7 @@ const App = (() => {
     c.append(rej);
     c.append(subtitulo('Hospitalización'), rejillaSeguimiento(Carpetas.HOSPITALIZACION));
     c.append(subtitulo('Documentos'), rejillaSeguimiento(Carpetas.DOCUMENTOS));
+    if (Carpetas.FORMATOS_CORO.length) c.append(subtitulo('Formatos'), rejillaSeguimiento(Carpetas.FORMATOS_CORO));
     // 8.11: fijadas y más usadas primero; el resto con "Ver todas" (mantén pulsada una para fijarla)
     const contHerr = h('div');
     const llenarHerr = () => {
@@ -245,6 +247,10 @@ const App = (() => {
     SOLICITUDES: 'SOLICITUDES', CONSENTIMIENTO: 'CONSENTIMIENTOS INFORMADOS', INFORME: 'INFORME MÉDICO', REFERENCIA: 'INFORME DE ESTUDIOS',
     MATERIALES: 'MATERIALES', RECIPE: 'RÉCIPE E INDICACIONES', DAMERO: 'DAMERO DE LABORATORIOS', ELECTIVO: 'PACIENTES – CIRUGÍA GENERAL',
     ELECTIVO_URO: 'PACIENTES – UROLOGÍA', ELECTIVO_ORL: 'PACIENTES – ORL',
+    EVAL_SEMINARIO: 'EVALUACIÓN · SEMINARIO', EVAL_FICHAS: 'EVALUACIÓN · FICHAS',
+    EVAL_REVISTA: 'EVALUACIÓN · REVISTA MÉDICA', EVAL_GUARDIA: 'EVALUACIÓN · GUARDIA',
+    EVAL_PROCEDIMIENTOS: 'EVALUACIÓN · PROCEDIMIENTOS', SIGNOS_VITALES: 'CONTROL DE SIGNOS VITALES',
+    CURVA_TERMICA: 'CURVA TÉRMICA', CURVA_GASTO: 'CURVA DE GASTO', DAMERO_BLANCO: 'DAMERO EN BLANCO',
   };
 
   let herrTodas = false;
@@ -422,7 +428,9 @@ const App = (() => {
     const lista = h('div.hoja-lista');
     for (const [titulo, mods0] of [...grupos().slice(1), grupos()[0]]) {
       // las herramientas no se crean dentro del paciente, salvo la nutrición parenteral (SurgyDocs C la tiene en Herramientas)
-      const mods = titulo === 'Herramientas' ? mods0.filter((m) => m.id === 'NPT') : mods0;
+      // las evaluaciones grupales tampoco son de un paciente, salvo el control de signos vitales
+      const mods = titulo === 'Herramientas' ? mods0.filter((m) => m.id === 'NPT')
+        : (titulo === 'Formatos' ? mods0.filter((m) => m.id === 'SIGNOS_VITALES') : mods0);
       if (!mods.length) continue;
       lista.append(h('div.etiqueta-suave.margen', mayus(titulo)));
       for (const m of mods) lista.append(filaFormato(m, () => { cerrar(); crearEnCarpeta(cp, m.id); }));
@@ -747,6 +755,7 @@ const App = (() => {
   function elegirOrigen(tipo) {
     const m = modulo(tipo);
     if (m.herramienta) { HerrOrden.contar(tipo); nuevaHistoria(tipo); return; }
+    if (Carpetas.esDirecto(tipo)) { nuevaHistoria(tipo); return; }
     const { caja, cerrar } = hojaInferior(m.nombre);
     caja.append(boton('Datos nuevos', 'mas', 'marino ancho', () => { cerrar(); nuevaHistoria(tipo); }));
     const carpetas = Carpetas.agrupar(Almacen.listar());
@@ -765,7 +774,7 @@ const App = (() => {
   function elegirFormato() {
     const { caja, cerrar } = hojaInferior('Nuevo', 'Elija el formato');
     const lista = h('div.hoja-lista');
-    for (const [titulo, mods] of grupos()) {
+    for (const [titulo, mods] of grupos().filter((g) => g[1].length)) {
       lista.append(h('div.etiqueta-suave.margen', mayus(titulo)));
       for (const m of mods) lista.append(filaFormato(m, () => { cerrar(); if (m.seguimiento) elegirOrigen(m.id); else nuevaHistoria(m.id); }));
     }

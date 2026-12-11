@@ -583,8 +583,9 @@ const Editor = (() => {
   }
   function actualizarCabecera() {
     const n = nombreCompleto();
-    // 8.10: las herramientas no son de un paciente: el título es el nombre de la herramienta
-    if (actual.modulo && actual.modulo.herramienta) { actual.nombreEl.textContent = mayus(actual.modulo.nombre); actual.nombreEl.classList.remove('sin-nombre'); return; }
+    // 8.10: las herramientas y formatos directos no son de un paciente: el título es el nombre del formato
+    if ((actual.modulo && actual.modulo.herramienta) || Carpetas.esDirecto(actual.mod)) { actual.nombreEl.textContent = mayus(actual.modulo.nombre); actual.nombreEl.classList.remove('sin-nombre'); return; }
+    if (actual.mod === 'SIGNOS_VITALES' && !n) { actual.nombreEl.textContent = 'CONTROL DE SIGNOS VITALES'; actual.nombreEl.classList.remove('sin-nombre'); return; }
     actual.nombreEl.textContent = n || 'PACIENTE SIN NOMBRE';
     actual.nombreEl.classList.toggle('sin-nombre', !n);
   }
@@ -622,6 +623,20 @@ const Editor = (() => {
     const st = actual;
     if (!st || st.borrado || !st.campos.size) return false;
     if (st.modulo && st.modulo.herramienta) return false;   // 8.9.1: las herramientas no se guardan
+    if (Carpetas.esEvaluacion(st.mod)) {
+      Preferencias.ponerGrupoPostgrado(getterValores());
+      for (const k of st.recordables) {
+        const v = mayus(leer(k).trim());
+        if (!v) continue;
+        let l = [];
+        try { l = JSON.parse(Almacen.pref('equipo', k, '[]')); } catch (_) {}
+        l = [v, ...l.filter((x) => x.toLowerCase() !== v.toLowerCase())].slice(0, 8);
+        Almacen.ponerPref('equipo', { [k]: JSON.stringify(l) });
+      }
+      st.sucio = false;
+      return false;
+    }
+    if (Carpetas.esDirecto(st.mod)) { st.sucio = false; return false; }
     const actuales = getterValores();
     if (!Almacen.existe(st.id) && !nombreCompleto() && JSON.stringify(actuales) === st.valoresIniciales) return false;
     const datos = valoresActuales();
@@ -699,11 +714,14 @@ const Editor = (() => {
   // ------------------------------------------------------------------ pantalla
 
   async function abrir({ id, tipo }) {
-    const guardados = id && Almacen.existe(id) ? Almacen.cargar(id) : {};
+    const guardados0 = id && Almacen.existe(id) ? Almacen.cargar(id) : {};
     const nuevaHistoria = !id;
     id = id || Almacen.nuevoId();
-    const mod = tipo || guardados.TIPO || 'APENDICITIS';
+    const mod = tipo || guardados0.TIPO || 'APENDICITIS';
     const modulo = App.modulo(mod);
+    const esEval = Carpetas.esEvaluacion(mod);
+    const esDir = Carpetas.esDirecto(mod);
+    const guardados = esEval && !Object.keys(guardados0).length ? Preferencias.grupoPostgrado() : guardados0;
     const lista = await Nucleo.esquema(mod);
     const st = {
       id, mod, modulo, campos: new Map(), secciones: [], pestanas: [], actual: 0, dependientes: [], dinamicas: [], casillas: [],
@@ -718,8 +736,8 @@ const Editor = (() => {
     const cab = h('header.ed-cabecera',
       h('div.ed-barra',
         h('button.ed-atras', { type: 'button', 'aria-label': 'Volver', onclick: () => cerrar() }, icono('atras')),
-        h('div.ed-titulos', st.nombreEl, h('div.ed-modulo', mayus(modulo.herramienta ? 'Herramienta · se calcula sola' : (nuevaHistoria ? 'Nueva historia · ' : '') + modulo.nombre))),
-        modulo.herramienta ? null : boton('Guardar', 'guardar', 'cian chico', () => aviso(guardar() ? 'Historia guardada' : 'No hay datos para guardar todavía'))),
+        h('div.ed-titulos', st.nombreEl, h('div.ed-modulo', mayus(modulo.herramienta ? 'Herramienta · se calcula sola' : esEval ? 'Formato UNEFM · 1 hoja horizontal (8 personas)' : esDir ? 'Formato en blanco · listo para imprimir' : (nuevaHistoria ? 'Nueva historia · ' : '') + modulo.nombre))),
+        modulo.herramienta || esDir ? null : boton('Guardar', 'guardar', 'cian chico', () => aviso(guardar() ? 'Historia guardada' : 'No hay datos para guardar todavía'))),
       h('div.ed-avance', h('div.ed-pista', st.barra = h('div.ed-relleno')), st.avanceTexto = h('div.ed-avance-texto')),
       st.tira = h('nav.ed-pestanas'));
     pantalla.append(cab);
