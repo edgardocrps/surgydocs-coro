@@ -755,7 +755,7 @@ const App = (() => {
   function elegirOrigen(tipo) {
     const m = modulo(tipo);
     if (m.herramienta) { HerrOrden.contar(tipo); nuevaHistoria(tipo); return; }
-    if (Carpetas.esDirecto(tipo)) { nuevaHistoria(tipo); return; }
+    if (Carpetas.esDirecto(tipo) || tipo === 'SIGNOS_VITALES') { nuevaHistoria(tipo); return; }
     const { caja, cerrar } = hojaInferior(m.nombre);
     caja.append(boton('Datos nuevos', 'mas', 'marino ancho', () => { cerrar(); nuevaHistoria(tipo); }));
     const carpetas = Carpetas.agrupar(Almacen.listar());
