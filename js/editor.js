@@ -124,16 +124,20 @@ const Editor = (() => {
     inp.setAttribute('spellcheck', 'false');
     if (c.ayuda) inp.placeholder = mayus(c.ayuda);
     const t = c.teclado;
+    // 8.22 (solo SurgyDocs C): número de historia con teclado numérico; 6 dígitos -> 29-58-38
+    const nh = !multi && c.clave === 'NH' && INSTITUCION.clave === 'coro';
+    if (nh) inp.setAttribute('inputmode', 'numeric');
     if (!multi && t === 'NUMERO') inp.setAttribute('inputmode', 'numeric');
     else if (!multi && t === 'DECIMAL') inp.setAttribute('inputmode', 'decimal');
     else if (!multi && (t === 'BARRA' || t === 'FECHA')) inp.setAttribute('inputmode', 'numeric');
-    const filtro = !multi && t === 'NUMERO' ? /[^0-9]/g : !multi && t === 'DECIMAL' ? /[^0-9.,]/g : !multi && (t === 'BARRA' || t === 'FECHA') ? /[^0-9/]/g : null;
+    const filtro = nh ? /[^0-9-]/g : !multi && t === 'NUMERO' ? /[^0-9]/g : !multi && t === 'DECIMAL' ? /[^0-9.,]/g : !multi && (t === 'BARRA' || t === 'FECHA') ? /[^0-9/]/g : null;
     inp.addEventListener('input', () => {
       const pos = inp.selectionStart;
       let v = inp.value;
       if (filtro) v = v.replace(filtro, ''); else v = v.toLocaleUpperCase('es');
       if (!multi && t === 'FECHA') v = fechaDigitos(v);
-      if (v !== inp.value) { const largo = inp.value.length; inp.value = v; try { const p2 = t === 'FECHA' ? v.length : pos; inp.setSelectionRange(p2, p2); } catch (_) {} }
+      if (nh && /^\d{6}$/.test(v.trim())) v = v.trim().replace(/^(\d\d)(\d\d)(\d\d)$/, '$1-$2-$3');
+      if (v !== inp.value) { const largo = inp.value.length; inp.value = v; try { const p2 = (t === 'FECHA' || nh) ? v.length : pos; inp.setSelectionRange(p2, p2); } catch (_) {} }
       if (multi) autoAlto(inp);
       cambio(c.clave);
     });

@@ -3,7 +3,7 @@ const App = (() => {
   let modulos = [];
   let actual = 0;
   let carpetaAbierta = null;
-  let porGuardias = INSTITUCION.clave === 'coro';      // 8.19 (SurgyDocs C): carpetas por guardia, se puede apagar
+  let porGuardias = INSTITUCION.clave === 'coro';      // 8.19 / 8.22 (solo SurgyDocs C): secciones por fecha, se puede apagar
   const guardiaAbierta = new Map();
   let filtroTexto = '';
   let filtroTipo = null;
@@ -307,7 +307,7 @@ const App = (() => {
     c.append(chips);
     if (INSTITUCION.clave === 'coro') {
       c.append(h('div.filtros', h('button.filtro' + (porGuardias ? '.activo' : ''), { type: 'button', onclick: () => { porGuardias = !porGuardias; mostrar(1); } },
-        porGuardias ? '✓ AGRUPADO POR GUARDIAS' : 'AGRUPAR POR GUARDIAS')));
+        porGuardias ? '✓ AGRUPADO POR FECHAS' : 'AGRUPAR POR FECHAS')));
     }
     c.append(subtitulo('Carpetas', ['Recibir paciente', recibirPaciente]));
     const lista = h('div');
@@ -322,14 +322,15 @@ const App = (() => {
         (!f || cp.docs.some((d) => Carpetas.claveNombre(d.nombre).includes(nf)) || (ds && cp.docs.some((d) => digitos(d.cedula).includes(ds)))));
       if (!items.length) { lista.append(vacio(carpetas.length ? 'NINGÚN PACIENTE COINCIDE CON LA BÚSQUEDA.' : 'AÚN NO HAY PACIENTES GUARDADOS.')); return; }
       if (INSTITUCION.clave === 'coro' && porGuardias) {
-        // la guardia de la fecha D va de las 7:00 AM de D a las 7:00 AM del día siguiente; el paciente cuenta desde su primer documento
+        // 8.22 (solo SurgyDocs C): una sección por cada día en que se creó o se modificó algún documento del paciente.
+        // El día va de las 7:00 AM a las 7:00 AM del día siguiente (lo hecho de madrugada cuenta para la guardia del día anterior).
         const guardias = new Set(Agenda.todos().filter((e) => e.tipo === 'GUARDIA').map((e) => e.fecha));
-        const grupos = new Map(); const sin = [];
+        const diaDe = (t) => { const d = new Date(t - 7 * 3600000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+        const grupos = new Map();
         for (const cp of items) {
-          const t = Math.min(...cp.docs.map((d) => Number(d.id) || d.modificado));
-          const d = new Date(t - 7 * 3600000);
-          const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-          if (guardias.has(dia)) { if (!grupos.has(dia)) grupos.set(dia, []); grupos.get(dia).push(cp); } else sin.push(cp);
+          const dias = new Set();
+          for (const d of cp.docs) { if (Number(d.id)) dias.add(diaDe(Number(d.id))); if (d.modificado) dias.add(diaDe(d.modificado)); }
+          for (const dia of dias) { if (!grupos.has(dia)) grupos.set(dia, []); grupos.get(dia).push(cp); }
         }
         const dias = [...grupos.keys()].sort().reverse();
         const buscando = !!f;
@@ -339,9 +340,7 @@ const App = (() => {
             h('span.carpeta-guardia-t', (abierta ? '▾  ' : '▸  ') + titulo), h('span.carpeta-guardia-n', String(l.length))));
           if (abierta) for (const cp of l) lista.append(tarjetaCarpeta(cp));
         };
-        dias.forEach((dia, n) => carpetaGuardia(dia, `GUARDIA ${Fecha.largo(dia)} ${dia.slice(0, 4)}`, grupos.get(dia), n === 0));
-        // los pacientes de días sin guardia salen sueltos, sin carpeta, debajo de las carpetas de guardia
-        for (const cp of sin) lista.append(tarjetaCarpeta(cp));
+        dias.forEach((dia, n) => carpetaGuardia(dia, `${guardias.has(dia) ? 'GUARDIA ' : ''}${Fecha.largo(dia)} ${dia.slice(0, 4)}`, grupos.get(dia), n === 0));
         return;
       }
       for (const cp of items) lista.append(tarjetaCarpeta(cp));
