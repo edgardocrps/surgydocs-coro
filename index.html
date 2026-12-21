@@ -20,7 +20,11 @@
       var t = 'CLARO'; try { t = localStorage.getItem('surgydocs_tema') || 'CLARO'; } catch (e) {}
       var oscuro = t === 'OSCURO' || (t === 'AUTO' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.setAttribute('data-tema', t === 'OSCURO' ? 'oscuro' : t === 'AUTO' ? 'auto' : 'claro');
-      var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', '#15233B');
+      /* 8.24: diseño (CLASICO, SUAVE o CALIDO) */
+      var d = 'CLASICO'; try { d = localStorage.getItem('surgydocs_diseno') || 'CLASICO'; } catch (e) {}
+      document.documentElement.setAttribute('data-diseno', d.toLowerCase());
+      var cab = d === 'SUAVE' ? (oscuro ? '#141715' : '#E9ECEA') : d === 'CALIDO' ? (oscuro ? '#1A140D' : '#FBF3E6') : '#15233B';
+      var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', cab);
     })();
   </script>
   <link rel="stylesheet" href="app.css">

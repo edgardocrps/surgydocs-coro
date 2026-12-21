@@ -149,8 +149,10 @@ const App = (() => {
     const cab = h('header.cabecera',
       h('div.cab-fila', h('div.logo', h('img', { src: 'iconos/logo.svg', alt: '' })),
         h('div', h('div.cab-titulo.chico', INSTITUCION.nombreApp), h('div.cab-sub', firma ? `${firma} · CIRUGÍA GENERAL` : 'CIRUGÍA GENERAL'))),
-      h('div.datos', dato('Hoy', Fecha.corto(new Date())), dato('Ingresos hoy', String(todas.filter((r) => r.fecha.trim() === hoyTxt).length)),
-        dato('Pacientes', String(Carpetas.agrupar(todas).length))));
+      diseno() === 'CALIDO'
+        ? resumenAnillo(Fecha.corto(new Date()), todas.filter((r) => r.fecha.trim() === hoyTxt).length, Carpetas.agrupar(todas).length)
+        : h('div.datos', dato('Hoy', Fecha.corto(new Date())), dato('Ingresos hoy', String(todas.filter((r) => r.fecha.trim() === hoyTxt).length)),
+          dato('Pacientes', String(Carpetas.agrupar(todas).length))));
     pantalla.append(cab);
     const c = cuerpo();
 
@@ -187,12 +189,14 @@ const App = (() => {
     }
 
     c.append(subtitulo('Emergencia · nuevo ingreso', ['Ver formatos', () => mostrar(3)]));
-    const rej = h('div.rejilla3');
-    for (const m of HISTORIAS()) {
+    // 8.24: Clásico en 3 columnas; Suave y Cálido en 2, cada historia con su color
+    const rej = h(clasico() ? 'div.rejilla3' : 'div.rejilla-dis');
+    HISTORIAS().forEach((m, i) => {
       const f = info(m.id);
-      rej.append(h('button.mosaico', { type: 'button', 'aria-label': 'Nueva historia de ' + m.nombre, onclick: () => nuevaHistoria(m.id) },
-        insigniaIcono(f.icono, 'marino'), h('div.m-t.ajustar', { 'data-grupo': 'emergencia' }, f.corto)));
-    }
+      rej.append(h('button.mosaico' + (clasico() ? '' : '.dis.c' + (i % 6)), { type: 'button', 'aria-label': 'Nueva historia de ' + m.nombre, onclick: () => nuevaHistoria(m.id) },
+        insigniaIcono(f.icono, 'marino'), h('div.m-t.ajustar', { 'data-grupo': 'emergencia' }, f.corto),
+        h('span.m-flecha', icono('siguiente')), h('span.m-flecha2', icono('siguiente'))));
+    });
     c.append(rej);
     c.append(subtitulo('Hospitalización'), rejillaSeguimiento(Carpetas.HOSPITALIZACION));
     c.append(subtitulo('Documentos'), rejillaSeguimiento(Carpetas.DOCUMENTOS));
@@ -280,7 +284,7 @@ const App = (() => {
     const fijas = alFijar ? HerrOrden.fijas() : [];
     mods.forEach((m, i) => {
       const f = info(m.id);
-      const b = h('button.mosaico2' + (i === 0 && mods.length % 2 === 1 ? '.ancho' : '') + (alFijar ? '.fijable' : ''), { type: 'button', onclick: () => { if (Date.now() < ignorarClicHasta) return; elegirOrigen(m.id); } },
+      const b = h('button.mosaico2' + (i === 0 && mods.length % 2 === 1 ? '.ancho' : '') + (alFijar ? '.fijable' : '') + (clasico() ? '' : '.dis.c' + ((i + 1) % 6)), { type: 'button', onclick: () => { if (Date.now() < ignorarClicHasta) return; elegirOrigen(m.id); } },
         insigniaIcono(f.icono, 'cian'), h('div.textos', h('div.t1.ajustar', { 'data-grupo': 'seguimiento' }, (fijas.includes(m.id) ? '★ ' : '') + (TITULOS[m.id] || f.corto))));
       if (alFijar) pulsacionLarga(b, m.id, alFijar);
       rej.append(b);
@@ -450,6 +454,12 @@ const App = (() => {
         const ef = await Nucleo.traspaso({ ...Almacen.cargar(hc.id), __ID__: hc.id }, tipo, Preferencias.cirujano());
         for (const k of Object.keys(ef)) if (k.startsWith('PF_') && !(k in extra)) extra = { ...extra, [k]: ef[k] };
       }
+    }
+    // 8.24 (Coro): los diagnósticos salen del documento más reciente que los tenga (no siempre de la historia)
+    if (INSTITUCION.clave === 'coro') {
+      const docs = cp.docs.slice().sort((a, b) => b.modificado - a.modificado).map((x) => Almacen.cargar(x.id));
+      const r = await Nucleo.dxMasReciente(docs, tipo);
+      if (r && r.clave && r.dx) extra = { ...extra, [r.clave]: r.dx };
     }
     crearDesde(origen, tipo, extra);
   }
@@ -669,6 +679,28 @@ const App = (() => {
   function aplicarTema() {
     let t = 'CLARO'; try { t = localStorage.getItem('surgydocs_tema') || 'CLARO'; } catch (_) {}
     document.documentElement.setAttribute('data-tema', t === 'OSCURO' ? 'oscuro' : t === 'AUTO' ? 'auto' : 'claro');
+    const d = diseno();
+    document.documentElement.setAttribute('data-diseno', d.toLowerCase());
+    const oscuro = t === 'OSCURO' || (t === 'AUTO' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const m = document.querySelector('meta[name="theme-color"]');
+    if (m) m.setAttribute('content', d === 'SUAVE' ? (oscuro ? '#141715' : '#E9ECEA') : d === 'CALIDO' ? (oscuro ? '#1A140D' : '#FBF3E6') : '#15233B');
+  }
+
+  /** 8.24: diseño de la app (Ajustes > Diseño): CLASICO (por defecto), SUAVE o CALIDO. */
+  function diseno() { try { return localStorage.getItem('surgydocs_diseno') || 'CLASICO'; } catch (_) { return 'CLASICO'; } }
+  function clasico() { return diseno() === 'CLASICO'; }
+
+  /** 8.24 (Cálido): resumen del día con anillo (ingresos de hoy sobre el total de pacientes). */
+  function resumenAnillo(hoy, ingresos, pacientes) {
+    const r = 33, l = 2 * Math.PI * r, f = pacientes > 0 ? Math.min(1, ingresos / pacientes) : 0;
+    const svg = `<svg viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="${r}" fill="none" stroke="var(--gris)" stroke-width="9"/>` +
+      `<circle cx="43" cy="43" r="${r}" fill="none" stroke="var(--cian)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${Math.max(4, l * f).toFixed(1)} ${l.toFixed(1)}" transform="rotate(-90 43 43)"/>` +
+      `<text x="43" y="49" text-anchor="middle" font-size="18" font-weight="800" fill="var(--texto)">${pacientes}</text></svg>`;
+    const caja = h('div.anillo-tarjeta');
+    caja.innerHTML = svg;
+    const linea = (color, rot, v) => h('div', h('span.anillo-punto', { style: 'color:' + color }, '●'), rot + '  ', h('b', v));
+    caja.append(h('div.anillo-leyenda', linea('var(--suave)', 'Hoy', hoy), linea('var(--cian)', 'Ingresos hoy', String(ingresos)), linea('var(--gris-osc)', 'Pacientes', String(pacientes))));
+    return caja;
   }
 
   function ajustes() {
@@ -701,6 +733,21 @@ const App = (() => {
       })));
 
     c.append(subtitulo('Apariencia'));
+    {
+      // 8.24: diseño de la app
+      const fila = h('div.grados.tres');
+      for (const [d, rot] of [['CLASICO', '1. CLÁSICO'], ['SUAVE', '2. SUAVE'], ['CALIDO', '3. CÁLIDO']]) {
+        const b = h('button.filtro', { type: 'button', onclick: () => {
+          if (d === diseno()) return;
+          try { localStorage.setItem('surgydocs_diseno', d); } catch (_) {}
+          aplicarTema(); mostrar(4);
+        } }, rot);
+        b.classList.toggle('activo', d === diseno());
+        fila.append(b);
+      }
+      c.append(tarjeta(h('div.etiqueta', 'DISEÑO'), fila,
+        h('p.nota', 'Clásico: azul oscuro. Suave: gris perla con colores pastel. Cálido: crema con tarjetas de colores.')));
+    }
     {
       const actual = (() => { try { return localStorage.getItem('surgydocs_tema') || 'CLARO'; } catch (_) { return 'CLARO'; } })();
       const fila = h('div.grados.tres');
