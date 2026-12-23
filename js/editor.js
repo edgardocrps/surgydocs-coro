@@ -674,23 +674,29 @@ const Editor = (() => {
     }
     return new Blob([deBase64(b64)], { type: MIME_DOCX });
   }
+  // 8.30: dato obligatorio que falta en la solicitud (glicemia, urea o creatinina de la interconsulta)
+  const faltaDato = async () => Nucleo.falta(actual.mod, await Nucleo.datos(actual.mod, valoresActuales(), actual.generados));
   const tieneSexo = () => actual.campos.has('SEXO');
   async function generarDocx() {
     if (tieneSexo() && !leer('SEXO').trim()) { aviso('Seleccione el sexo del paciente antes de generar el documento', true); return null; }
     guardar();
     const listo = esperando('Generando el Word…');
-    try { return await construirDocx(); } catch (e) { aviso('Error al generar el documento: ' + e.message, true); return null; } finally { listo(); }
+    try {
+      const f = await faltaDato();
+      if (f) { aviso(f, true); return null; }
+      return await construirDocx();
+    } catch (e) { aviso('Error al generar el documento: ' + e.message, true); return null; } finally { listo(); }
   }
   const nombreDocx = () => NombreArchivo.armar(actual.mod, nombreCompleto(), (k) => (actual.campos.has(k) ? leer(k) : ''), actual.modulo.nombre);
 
   async function vistaPrevia(hoja) {
     guardar();
     const listo = esperando('Generando la vista previa…');
-    let blob;
-    try { blob = await construirDocx(); } catch (e) { listo(); aviso('No se pudo generar la vista previa', true); return; }
+    let blob, falta = '';
+    try { falta = await faltaDato(); blob = await construirDocx(); } catch (e) { listo(); aviso('No se pudo generar la vista previa', true); return; }
     listo();
     const avisoSexo = tieneSexo() && !leer('SEXO').trim()
-      ? 'FALTA SELECCIONAR EL SEXO DEL PACIENTE (PESTAÑA PACIENTE). SIN ESE DATO NO SE PUEDE EXPORTAR EL WORD.' : null;
+      ? 'FALTA SELECCIONAR EL SEXO DEL PACIENTE (PESTAÑA PACIENTE). SIN ESE DATO NO SE PUEDE EXPORTAR EL WORD.' : falta ? falta.toUpperCase() + '. SIN ESE DATO NO SE PUEDE EXPORTAR EL WORD.' : null;
     VistaPrevia.mostrar(blob, hoja, avisoSexo, nombreDocx());
   }
 
