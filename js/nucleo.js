@@ -29,6 +29,7 @@ const Nucleo = (() => {
     compartir: (mod, clave, v) => llamar('compartir', mod, clave, JSON.stringify(v)),
     adjunto: (mod, clave, v) => json('adjunto', mod, clave, JSON.stringify(v)),
     datos: (mod, v, gen) => json('datos', mod, JSON.stringify(v), JSON.stringify(gen || {})),
+    lado: (datos) => json('lado', JSON.stringify(datos)),
     falta: (mod, datos) => llamar('falta', mod, JSON.stringify(datos)),
     plantilla: (mod, v) => llamar('plantilla', mod, JSON.stringify(v)),
     documento: (mod, datos, plantilla) => llamar('documento', mod, JSON.stringify(datos), plantilla),

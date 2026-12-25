@@ -599,6 +599,7 @@ const Editor = (() => {
     const st = actual;
     if (!st.pestanas.length) return;
     const nueva = Math.max(0, Math.min(i, st.pestanas.length - 1));
+    if (nueva !== st.actual) setTimeout(() => { if (actual === st) revisarLado().catch(() => {}); }, 0);
     st.pestanas[st.actual].desplazamiento = st.scroll.scrollTop;
     st.actual = nueva;
     for (const s of st.secciones) s.tarjeta.hidden = !!s.oculta || s.pestana !== nueva;
@@ -677,10 +678,38 @@ const Editor = (() => {
   }
   // 8.30: dato obligatorio que falta en la solicitud (glicemia, urea o creatinina de la interconsulta)
   const faltaDato = async () => Nucleo.falta(actual.mod, await Nucleo.datos(actual.mod, valoresActuales(), actual.generados));
+  // 8.34: avisa si el lado del diagnóstico no coincide con el escrito en el examen, la enfermedad actual o la intervención
+  async function ladoDistinto() {
+    const st = actual;
+    const a = await Nucleo.lado(await Nucleo.datos(st.mod, valoresActuales(), st.generados));
+    return a && a.texto && a.texto !== st.ladoAceptado ? a : null;
+  }
+  /** true si se puede seguir (todo coincide o el médico confirma que está bien). */
+  async function revisarLado() {
+    const st = actual;
+    if (st.revisandoLado) return false;
+    const a = await ladoDistinto();
+    if (!a || st !== actual) return true;
+    if (st.revisandoLado) return false;
+    st.revisandoLado = true;
+    let w;
+    try { w = await dialogo('Revise el lado', a.texto + '\n\n¿Cuál es el correcto?', ['Está bien así', 'Corregir']); } finally { st.revisandoLado = false; }
+    if (st !== actual) return false;
+    if (w === 0) { st.ladoAceptado = a.texto; return true; }
+    if (w === 1) {
+      const s = st.secciones.find((x) => x.claves.includes(a.campo));
+      if (s && s.pestana !== st.actual) mostrarPestanaSinRevisar(s.pestana);
+      const inp = s && [...s.tarjeta.querySelectorAll('textarea, input.campo')].find((x) => x.value.trim() && x.value.trim() === leer(a.campo).trim());
+      if (inp) setTimeout(() => { inp.scrollIntoView({ block: 'center' }); inp.focus(); }, 60);
+    }
+    return false;
+  }
+  function mostrarPestanaSinRevisar(i) { const st = actual; st.revisandoLado = true; mostrarPestana(i); setTimeout(() => { st.revisandoLado = false; }, 50); }
   const tieneSexo = () => actual.campos.has('SEXO');
   async function generarDocx() {
     if (tieneSexo() && !leer('SEXO').trim()) { aviso('Seleccione el sexo del paciente antes de generar el documento', true); return null; }
     guardar();
+    if (!await revisarLado()) return null;
     const listo = esperando('Generando el Word…');
     try {
       const f = await faltaDato();
@@ -693,11 +722,11 @@ const Editor = (() => {
   async function vistaPrevia(hoja) {
     guardar();
     const listo = esperando('Generando la vista previa…');
-    let blob, falta = '';
-    try { falta = await faltaDato(); blob = await construirDocx(); } catch (e) { listo(); aviso('No se pudo generar la vista previa', true); return; }
+    let blob, falta = '', lado = null;
+    try { falta = await faltaDato(); lado = await ladoDistinto(); blob = await construirDocx(); } catch (e) { listo(); aviso('No se pudo generar la vista previa', true); return; }
     listo();
     const avisoSexo = tieneSexo() && !leer('SEXO').trim()
-      ? 'FALTA SELECCIONAR EL SEXO DEL PACIENTE (PESTAÑA PACIENTE). SIN ESE DATO NO SE PUEDE EXPORTAR EL WORD.' : falta ? falta.toUpperCase() + '. SIN ESE DATO NO SE PUEDE EXPORTAR EL WORD.' : null;
+      ? 'FALTA SELECCIONAR EL SEXO DEL PACIENTE (PESTAÑA PACIENTE). SIN ESE DATO NO SE PUEDE EXPORTAR EL WORD.' : falta ? falta.toUpperCase() + '. SIN ESE DATO NO SE PUEDE EXPORTAR EL WORD.' : lado ? 'REVISE EL LADO: ' + lado.texto.toUpperCase() : null;
     VistaPrevia.mostrar(blob, hoja, avisoSexo, nombreDocx());
   }
 
