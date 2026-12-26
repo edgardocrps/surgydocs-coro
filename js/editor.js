@@ -476,7 +476,9 @@ const Editor = (() => {
     st.secciones.push({ tarjeta, badge, numero, claves: todos.map((c) => c.clave), iniciales, pestana, visibleSi: sec.visibleSi || '', oculta: false });
 
     if (sec.accion != null && sec.autoSegun) (st.automaticos = st.automaticos || []).push({ indice, claves: sec.autoSegun.split(',').map((x) => x.trim()),
-      deInicio: Object.fromEntries((sec.campos || []).filter((c) => c.inicial).map((c) => [c.clave, c.inicial])) });
+      deInicio: Object.fromEntries((sec.campos || []).filter((c) => c.inicial).map((c) => [c.clave, c.inicial])), sinCampos: !(sec.campos || []).length });
+    st.inicioDe = st.inicioDe || {};
+    for (const c of [...(sec.antes || []), ...(sec.campos || []), ...(sec.despues || [])]) if (c.inicial) st.inicioDe[c.clave] = c.inicial;
     for (const c of sec.antes) agregarCampo(cuerpo, c, guardados);
     if (sec.tituloAyudas) cuerpo.append(h('div.titulo-ayudas', mayus(sec.tituloAyudas)));
     for (const c of sec.ayudas) agregarCampo(cuerpo, c, guardados);
@@ -545,7 +547,9 @@ const Editor = (() => {
       if (st !== actual) return;
       for (const [k, v] of Object.entries(res || {})) {
         const ahora = leer(k);
-        if (!ahora.trim() || ahora === st.generados[k] || ahora === a.deInicio[k]) { escribir(k, v); st.generados[k] = v; }
+        // 8.36: una sección sin campos propios escribe en los de otra: se mira el texto de inicio de ese campo
+        const inicio = a.deInicio[k] ?? (a.sinCampos ? st.inicioDe[k] : undefined);
+        if (!ahora.trim() || ahora === st.generados[k] || ahora === inicio) { escribir(k, v); st.generados[k] = v; }
       }
     }
   }
