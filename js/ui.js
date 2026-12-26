@@ -85,6 +85,7 @@ function esperando(texto) {
 
 const MIME_DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const MIME_PPTX = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+const MIME_PDF = 'application/pdf';
 const esWindows = /Windows/.test(navigator.userAgent) || !!window.chrome?.webview;
 const enAppWindows = !!window.chrome?.webview;
 const esIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

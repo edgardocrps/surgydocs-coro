@@ -415,3 +415,14 @@ textarea.campo { resize: vertical; min-height: 84px; line-height: 1.4; }
 .anillo-leyenda { font-size: 13px; line-height: 1.75; color: var(--texto); }
 .anillo-leyenda b { font-weight: 800; }
 .anillo-punto { font-size: 11px; margin-right: 6px; }
+
+/* 8.35: imprimir varios documentos (SurgyDocs C) */
+.lote-dia { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px 4px; }
+.lote-todos { color: var(--cian-texto, var(--prim)); font-size: 11.5px; font-weight: 800; padding: 8px 4px 8px 10px; }
+.lote-todos.mas { width: 100%; text-align: center; padding: 14px; }
+.fila-formato.marcada { background: var(--cian-chip); }
+.fila-formato.marcada .insignia, .fila-formato .insignia.cian-suave { width: 38px; height: 38px; }
+.lote-pie { padding-top: 12px; }
+.hoja.lote > *:not(.hoja-lista) { flex: none; }
+.hoja.lote > .hoja-lista { min-height: 0; }
+.lote-pie.vacio .boton { opacity: .5; }

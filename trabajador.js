@@ -26,6 +26,12 @@ const especiales = {
   async documento(mod, datos, nombre) { return self.documento(mod, datos, await cargarPlantilla(nombre)); },
   // salida(mod, datosJson, nombrePlantilla, fotosJson) -> base64
   async salida(mod, datos, nombre, fotos) { return self.salida(mod, datos, await cargarPlantilla(nombre), fotos); },
+  // 8.35 (SurgyDocs C): lotePdf(documentosJson) -> {pdf, paginas}; las 4 letras del PDF viajan en assets/fonts
+  async lotePdf(docs) {
+    const letras = [];
+    for (const n of ['LiberationSerif-Regular', 'LiberationSerif-Bold', 'Carlito-Regular', 'Carlito-Bold']) letras.push(await cargarPlantilla(`fonts/${n}.ttf`));
+    return self.lotePdf(docs, JSON.stringify(letras));
+  },
 };
 
 self.onmessage = async (e) => {

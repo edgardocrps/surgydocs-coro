@@ -247,7 +247,7 @@ const App = (() => {
   /** 7.1: nombre de cada formato en los botones del Inicio (solo el nombre, sin descripción). */
   const TITULOS = {
     NOTA: 'NOTA OPERATORIA', EVOLUCION: 'EVOLUCIÓN Y ÓRDENES MÉDICAS', PROCEDIMIENTO: 'PROCEDIMIENTOS', CURVAS: 'CURVAS',
-    NPT: 'NUTRICIÓN PARENTERAL', BALANCE: 'BALANCE HÍDRICO', HDA: 'HEMORRAGIA DIGESTIVA', ABDOMEN: 'ABDOMEN AGUDO (ESCALAS)', LESIONES: 'LESIONES DE TRAUMA', HERIDAS: 'HERIDAS E INFECCIÓN', TROMBOSIS: 'TROMBOSIS (CAPRINI, WELLS)', PREOP: 'RIESGO PREOPERATORIO', HIGADO: 'FUNCIÓN HEPÁTICA', GRAVEDAD: 'GRAVEDAD (SOFA, APACHE II)', TRAUMA: 'TRAUMA (ISS, RTS)', REPOSICION: 'REPOSICIÓN (K, Mg, INSULINA)', CONVERSION: 'CONVERSIONES', NUTRICION: 'NUTRICIÓN RÁPIDA', LIQUIDOS: 'LÍQUIDOS Y GOTEO', ESCALAS: 'ESCALAS', ELECTROLITOS: 'ELECTROLITOS Y GASOMETRÍA', RENAL: 'FUNCIÓN RENAL', QUEMADOS: 'QUEMADOS', DOSIS: 'DOSIS POR PESO', IMC: 'IMC Y SUPERFICIE', EGRESO: 'EGRESOS', RESP_IC: 'RESPUESTA DE INTERCONSULTAS', NOTA_CG: 'NOTAS DE CIRUGÍA GENERAL',
+    NPT: 'NUTRICIÓN PARENTERAL', BALANCE: 'BALANCE HÍDRICO', HDA: 'HEMORRAGIA DIGESTIVA', ABDOMEN: 'ABDOMEN AGUDO (ESCALAS)', LESIONES: 'LESIONES DE TRAUMA', HERIDAS: 'HERIDAS E INFECCIÓN', TROMBOSIS: 'TROMBOSIS (CAPRINI, WELLS)', PREOP: 'RIESGO PREOPERATORIO', HIGADO: 'FUNCIÓN HEPÁTICA', GRAVEDAD: 'GRAVEDAD (SOFA, APACHE II)', TRAUMA: 'TRAUMA (ISS, RTS)', REPOSICION: 'REPOSICIÓN (K, Mg, INSULINA)', CONVERSION: 'CONVERSIONES', NUTRICION: 'NUTRICIÓN RÁPIDA', LIQUIDOS: 'LÍQUIDOS Y GOTEO', ESCALAS: 'ESCALAS', ELECTROLITOS: 'ELECTROLITOS Y GASOMETRÍA', RENAL: 'FUNCIÓN RENAL', QUEMADOS: 'QUEMADOS', DOSIS: 'DOSIS POR PESO', IMC: 'IMC Y SUPERFICIE', EGRESO: 'EGRESOS', RESP_IC: 'RESPUESTA DE INTERCONSULTAS', NOTA_CG: 'NOTAS DE CIRUGÍA GENERAL', RECEPCION: 'NOTA DE RECEPCIÓN',
     SOLICITUDES: 'SOLICITUDES', CONSENTIMIENTO: 'CONSENTIMIENTOS INFORMADOS', INFORME: 'INFORME MÉDICO', REFERENCIA: 'INFORME DE ESTUDIOS',
     MATERIALES: 'MATERIALES', RECIPE: 'RÉCIPE E INDICACIONES', DAMERO: 'DAMERO DE LABORATORIOS', ELECTIVO: 'PACIENTES – CIRUGÍA GENERAL',
     ELECTIVO_URO: 'PACIENTES – UROLOGÍA', ELECTIVO_ORL: 'PACIENTES – ORL',
@@ -312,6 +312,8 @@ const App = (() => {
     if (INSTITUCION.clave === 'coro') {
       c.append(h('div.filtros', h('button.filtro' + (porGuardias ? '.activo' : ''), { type: 'button', onclick: () => { porGuardias = !porGuardias; mostrar(1); } },
         porGuardias ? '✓ AGRUPADO POR FECHAS' : 'AGRUPAR POR FECHAS')));
+      // 8.35 (solo SurgyDocs C): varios documentos, del mismo paciente o de distintos, en una sola impresión
+      if (todas.length) c.append(h('div.acciones', boton('Imprimir varios documentos', 'imprimir', 'cian', () => imprimirVarios(null))));
     }
     c.append(subtitulo('Carpetas', ['Recibir paciente', recibirPaciente]));
     const lista = h('div');
@@ -393,6 +395,7 @@ const App = (() => {
     pantalla.append(cab);
     const c = cuerpo();
     c.append(h('div.acciones', boton('Nuevo documento', 'mas', 'cian', () => nuevoEnCarpeta(cp)), boton('Enviar', 'compartir', 'marino', () => enviarPaciente(cp))));
+    if (INSTITUCION.clave === 'coro' && cp.docs.length > 1) c.append(h('div.acciones', boton('Imprimir varios documentos', 'imprimir', 'blanco', () => imprimirVarios(cp))));
     let dia = '';
     for (const r of Carpetas.lineaDeTiempo(cp)) {
       const f = Fecha.diaLargo(new Date(Carpetas.fecha(r)));
@@ -400,6 +403,109 @@ const App = (() => {
       c.append(tarjetaDocumento(r));
     }
     pantalla.append(c);
+  }
+
+  // ------------------------------------------------------------------ IMPRIMIR VARIOS (8.35, solo SurgyDocs C)
+
+  /**
+   * Lista para marcar varios documentos (cp = solo los de esa carpeta; null = los de todos los pacientes). Salen en un solo PDF, en el
+   * orden en que se marcan. "Marcar todos" vale para los que se están viendo (p. ej. las notas de recepción de esta guardia).
+   */
+  const nombreCorto = (id) => modulo(id).nombre.split(' (')[0];      // "SOLICITUDES (INTERVENCIÓN…)" -> "SOLICITUDES"
+  function imprimirVarios(cp) {
+    const docs = (cp ? cp.docs : Almacen.listar()).filter((r) => modulos.some((m) => m.id === r.tipo && !m.herramienta)).sort((a, b) => b.modificado - a.modificado);
+    if (!docs.length) { aviso('No hay documentos para imprimir'); return; }
+    let marcados = [], tipo = null, tope = 60;
+    const { caja, cerrar } = hojaInferior('Imprimir varios', cp ? cp.nombre : 'Salen juntos, en el orden en que los marque');
+    const chips = h('div.filtros'), lista = h('div.hoja-lista'), pie = h('div.acciones.lote-pie');
+    // el día va de 7:00 AM a 7:00 AM, como en la lista de pacientes
+    const diaDe = (t) => Fecha.iso(new Date(t - 7 * 3600000));
+    const accion = async (abrir) => {
+      if (!marcados.length) { aviso('Marque los documentos que quiere imprimir'); return; }
+      if (await prepararLote(marcados, abrir)) cerrar();
+    };
+    function dibujar() {
+      const donde = lista.scrollTop;
+      chips.textContent = ''; lista.textContent = ''; pie.textContent = '';
+      const tipos = [...new Set(docs.map((r) => r.tipo))];
+      if (tipos.length > 1) for (const t of [null, ...tipos]) {
+        chips.append(h('button.filtro' + (tipo === t ? '.activo' : ''), { type: 'button', onclick: () => { tipo = t; tope = 60; dibujar(); } }, t ? info(t).corto : 'TODOS'));
+      }
+      const visibles = docs.filter((r) => !tipo || r.tipo === tipo);
+      const grupos = new Map();
+      for (const r of visibles.slice(0, tope)) { const d = diaDe(r.modificado); if (!grupos.has(d)) grupos.set(d, []); grupos.get(d).push(r); }
+      for (const [d, l] of grupos) {
+        const todos = l.every((r) => marcados.includes(r.id));
+        lista.append(h('div.lote-dia', h('span.etiqueta-suave', Fecha.largo(d)), h('button.lote-todos', { type: 'button', onclick: () => {
+          marcados = todos ? marcados.filter((id) => !l.some((r) => r.id === id)) : [...marcados, ...l.map((r) => r.id).filter((id) => !marcados.includes(id))];
+          dibujar();
+        } }, todos ? 'QUITAR TODOS' : 'MARCAR TODOS')));
+        for (const r of l) {
+          const n = marcados.indexOf(r.id) + 1;
+          const t = mayus(nombreCorto(r.tipo));
+          lista.append(h('button.fila-formato' + (n ? '.marcada' : ''), { type: 'button', 'aria-pressed': n ? 'true' : 'false',
+            onclick: () => { marcados = n ? marcados.filter((id) => id !== r.id) : [...marcados, r.id]; dibujar(); } },
+            n ? insignia(String(n), 'marino') : insigniaIcono(info(r.tipo).icono, 'cian-suave'),
+            h('div.textos', h('div.t1', cp ? t : r.nombre), h('div.t2', (cp ? '' : t + '  ·  ') + (r.fecha.trim() ? r.fecha + '  ·  ' : '') + mayus(Fecha.haceCuanto(r.modificado))))));
+        }
+      }
+      if (visibles.length > tope) lista.append(h('button.lote-todos.mas', { type: 'button', onclick: () => { tope += 60; dibujar(); } }, 'MOSTRAR MÁS'));
+      const nn = marcados.length ? ` (${marcados.length})` : '';
+      pie.append(boton((esWindows ? 'Abrir para imprimir' : 'Imprimir') + nn, 'imprimir', 'cian', () => accion(true)),
+        boton(esWindows ? 'Guardar PDF' : 'Compartir PDF', esWindows ? 'descargar' : 'compartir', 'marino', () => accion(false)));
+      pie.classList.toggle('vacio', !marcados.length);
+      lista.scrollTop = donde;
+    }
+    dibujar();
+    caja.classList.add('lote');
+    caja.append(chips, lista, pie);
+  }
+
+  /** Revisa los documentos marcados (datos que faltan, lado que no coincide) y los une en un PDF. true si se generó. */
+  async function prepararLote(ids, abrir) {
+    const defecto = { CIRUJANO_GUARDIA: Preferencias.cirujano(), ADJUNTO: Preferencias.cirujano(), CITA_MEDICO: Preferencias.cirujano(), PROC_MEDICO: Preferencias.firma(),
+      BIO_MEDICO: Preferencias.firma(), EG_RESIDENTE: Preferencias.medico(), EG_TELEFONO: Preferencias.telefono() };
+    const titulo = (x) => `${x.datos.NOMBRE || 'SIN NOMBRE'} (${nombreCorto(x.mod)})`;
+    let listo = esperando('Revisando los documentos…');
+    let docs;
+    try { docs = await Promise.all(ids.map((id) => Nucleo.loteDatos(Almacen.cargar(id), defecto))); } catch (e) { aviso('No se pudieron leer los documentos: ' + e.message, true); return false; } finally { listo(); }
+    const incompletos = docs.filter((x) => x.falta);
+    if (incompletos.length) {
+      docs = docs.filter((x) => !x.falta);
+      const w = await dialogo('Faltan datos', incompletos.map((x) => `${titulo(x)}: ${x.falta}.`).join('\n\n'),
+        docs.length ? [docs.length === 1 ? 'Seguir con el otro' : `Seguir con los otros ${docs.length}`, 'Volver'] : ['Volver']);
+      if (!docs.length || w !== 0) return false;
+    }
+    const lados = docs.filter((x) => x.lado);
+    if (lados.length && await dialogo('Revise el lado', lados.map((x) => `${titulo(x)}: ${x.lado}`).join('\n\n'), ['Está bien así', 'Volver a revisar']) !== 0) return false;
+    listo = esperando(`Preparando ${docs.length} ${docs.length === 1 ? 'documento' : 'documentos'}…`);
+    let blob;
+    try {
+      const words = [];
+      for (const x of docs) words.push(await Nucleo.documento(x.mod, x.datos, x.plantilla));
+      const r = await Nucleo.lotePdf(words);
+      blob = new Blob([deBase64(r.pdf)], { type: MIME_PDF });
+    } catch (e) { aviso('No se pudo preparar la impresión: ' + e.message, true); return false; } finally { listo(); }
+    const tipos = [...new Set(docs.map((x) => x.mod))], nombres = [...new Set(docs.map((x) => x.datos.NOMBRE))];
+    const nombre = NombreArchivo.limpio(`${tipos.length === 1 ? nombreCorto(tipos[0]) : 'DOCUMENTOS'} ${nombres.length === 1 ? nombres[0] : 'VARIOS PACIENTES'} ${Fecha.dma(new Date())}`) + '.pdf';
+    if (esWindows) { if (abrir) abrirPdf(blob, nombre); else descargar(blob, nombre); }
+    else if (abrir) await imprimirPdf(blob, nombre); else await compartirLuego(blob, nombre);
+    return true;
+  }
+
+  /** Windows: el programa abre el PDF con el lector del equipo; en el navegador, en una pestaña nueva. */
+  function abrirPdf(blob, nombre) {
+    if (enAppWindows) { abrirArchivo(blob, nombre); return; }
+    const url = URL.createObjectURL(blob);
+    if (!window.open(url, '_blank')) descargar(blob, nombre);
+    setTimeout(() => URL.revokeObjectURL(url), 600000);
+  }
+  /** iPhone: la hoja de compartir tiene "Imprimir" (el teléfono solo la abre con un toque reciente: por eso se pide otro). */
+  async function imprimirPdf(blob, nombre) {
+    if (await dialogo('Listo para imprimir', 'Toque Continuar y elija "Imprimir" en la lista (o envíelo por WhatsApp a la computadora que tiene la impresora).', ['Cancelar', 'Continuar']) === 1) await compartirArchivo(blob, nombre);
+  }
+  async function compartirLuego(blob, nombre) {
+    if (await dialogo('PDF listo', nombre, ['Cancelar', 'Compartir']) === 1) await compartirArchivo(blob, nombre);
   }
 
   function tarjetaDocumento(r) {
@@ -461,12 +567,14 @@ const App = (() => {
       const r = await Nucleo.dxMasReciente(docs, tipo);
       if (r && r.clave && r.dx) extra = { ...extra, [r.clave]: r.dx };
     }
-    crearDesde(origen, tipo, extra);
+    crearDesde(origen, tipo, extra, cp.docs);
   }
 
-  async function crearDesde(r, tipo, extra = {}) {
+  async function crearDesde(r, tipo, extra = {}, docs = [r]) {
     const d = { ...Almacen.cargar(r.id), __ID__: r.id };
-    const v = { ...(await Nucleo.traspaso(d, tipo, Preferencias.cirujano())), ...extra };
+    // 8.35 (Coro): horas de ingreso y de cirugía, y "POSTOPERATORIO INMEDIATO DE…", con los demás documentos de la carpeta
+    const v = await Nucleo.alCrear(tipo, { ...(await Nucleo.traspaso(d, tipo, Preferencias.cirujano())), ...extra },
+      docs.slice().sort((a, b) => b.modificado - a.modificado).map((x) => Almacen.cargar(x.id)));
     const id = Almacen.nuevoId();
     await Almacen.guardar(id, v);
     abrirHistoria(id);

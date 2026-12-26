@@ -475,7 +475,7 @@ const Editor = (() => {
     // la visibilidad por pestaña (mostrarPestana)
     st.secciones.push({ tarjeta, badge, numero, claves: todos.map((c) => c.clave), iniciales, pestana, visibleSi: sec.visibleSi || '', oculta: false });
 
-    if (sec.accion && sec.autoSegun) (st.automaticos = st.automaticos || []).push({ indice, claves: sec.autoSegun.split(',').map((x) => x.trim()),
+    if (sec.accion != null && sec.autoSegun) (st.automaticos = st.automaticos || []).push({ indice, claves: sec.autoSegun.split(',').map((x) => x.trim()),
       deInicio: Object.fromEntries((sec.campos || []).filter((c) => c.inicial).map((c) => [c.clave, c.inicial])) });
     for (const c of sec.antes) agregarCampo(cuerpo, c, guardados);
     if (sec.tituloAyudas) cuerpo.append(h('div.titulo-ayudas', mayus(sec.tituloAyudas)));

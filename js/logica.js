@@ -1,6 +1,6 @@
 // 7.0: lógica de las pantallas (igual que Android): fechas, perfil, carpetas del paciente y agenda.
 
-const VERSION = '8.34.0';
+const VERSION = '8.35.0';
 
 // ------------------------------------------------------------------ fechas
 const Fecha = (() => {
@@ -90,7 +90,7 @@ const NombreArchivo = (() => {
   const ETIQUETAS = {
     APENDICITIS: 'HC', COLICO_RENAL: 'HC', BILIAR: 'HC', POLITRAUMA: 'HC', OBSTRUCCION: 'HC', VASCULAR: 'HC', PARED: 'HC', INFECCIONES: 'HC', COLOPROCT: 'HC', MAMA: 'HC',
     NOTA: 'NOTA OPERATORIA', EVOLUCION: 'EVOLUCIÓN Y ÓRDENES', EGRESO: 'EGRESO', RECIPE: 'RÉCIPE',
-    RESP_IC: 'RESPUESTA IC', NOTA_CG: 'NOTA CG', MATERIALES: 'LISTA DE MATERIALES', INFORME: 'INFORME MÉDICO',
+    RESP_IC: 'RESPUESTA IC', NOTA_CG: 'NOTA CG', RECEPCION: 'NOTA DE RECEPCIÓN', MATERIALES: 'LISTA DE MATERIALES', INFORME: 'INFORME MÉDICO',
     REFERENCIA: 'INFORME DE ESTUDIO', SOLICITUDES: 'SOLICITUDES', CONSENTIMIENTO: 'CONSENTIMIENTO',
     PROCEDIMIENTO: 'PROCEDIMIENTO', CURVAS: 'CURVAS', DAMERO: 'DAMERO', NPT: 'NUTRICIÓN PARENTERAL', BALANCE: 'BALANCE HÍDRICO', ELECTIVO: 'HC ELECTIVO', ELECTIVO_URO: 'HC ELECTIVO UROLOGÍA', ELECTIVO_ORL: 'HC ELECTIVO ORL',
     EVAL_SEMINARIO: 'EVALUACIÓN SEMINARIO', EVAL_FICHAS: 'EVALUACIÓN FICHAS', EVAL_REVISTA: 'EVALUACIÓN REVISTA MÉDICA', EVAL_GUARDIA: 'EVALUACIÓN GUARDIA', EVAL_PROCEDIMIENTOS: 'EVALUACIÓN PROCEDIMIENTOS', SIGNOS_VITALES: 'CONTROL SIGNOS VITALES',
@@ -217,6 +217,7 @@ const INFO = {
   RECIPE: ['mod_recipe', 'RÉCIPE', 'Récipe e indicaciones; cita y reposo opcionales', '1 o 2 hojas horizontales: RP e indicaciones; opcional cita y reposo médico'],
   RESP_IC: ['mod_interconsulta', 'RESPUESTA IC', 'Con plantillas por caso', '1 hoja: datos, cama, diagnósticos, examen físico, rastreo, comentario y sugerencias'],
   NOTA_CG: ['mod_notacg', 'NOTA DE CG', 'Valoración sin interconsulta', '1 hoja: datos, enfermedad actual y antecedentes breves, examen físico, comentario y conducta'],
+  RECEPCION: ['mod_recepcion', 'NOTA DE RECEPCIÓN', 'Paciente que se recibe en la guardia', 'Un tercio de hoja: fecha y hora, datos, cómo se encuentra, signos vitales, examen físico y plan'],
   MATERIALES: ['mod_materiales', 'MATERIALES', 'Quite lo que ya tiene; envíe por WhatsApp', '1 hoja: lista de material médico-quirúrgico; opcional 2da hoja con informe médico'],
   INFORME: ['mod_informe', 'INFORME MÉDICO', 'Materiales, estudios, laboratorios, cuidado', '1 hoja: constancia "SE HACE CONSTAR…" con diagnósticos y motivo'],
   REFERENCIA: ['mod_referencia', 'INFORME ESTUDIO', 'CPRE, endoscopia, colonoscopia, TAC', '1 hoja: diagnósticos, examen, paraclínicos, eco y solicitud del estudio'],
@@ -268,7 +269,7 @@ const Carpetas = (() => {
   const CORO = typeof INSTITUCION !== 'undefined' && INSTITUCION.clave === 'coro';   // SurgyDocs C
   const HOSPITALIZACION = CORO ? ['NOTA', 'EVOLUCION', 'PROCEDIMIENTO', 'CURVAS', 'EGRESO'] : ['NOTA', 'EVOLUCION', 'PROCEDIMIENTO', 'CURVAS', 'NPT', 'EGRESO'];
   const HERRAMIENTAS = CORO ? ['BALANCE', 'QUEMADOS', 'RENAL', 'IMC', 'NPT'] : ['BALANCE', 'LIQUIDOS', 'ESCALAS', 'ELECTROLITOS', 'RENAL', 'QUEMADOS', 'DOSIS', 'IMC', 'TROMBOSIS', 'PREOP', 'HIGADO', 'GRAVEDAD', 'TRAUMA', 'REPOSICION', 'CONVERSION', 'NUTRICION', 'HDA', 'ABDOMEN', 'LESIONES', 'HERIDAS'];
-  const DOCUMENTOS = ['RESP_IC', 'NOTA_CG', 'SOLICITUDES', 'CONSENTIMIENTO', 'INFORME', 'REFERENCIA', 'MATERIALES', 'RECIPE', 'DAMERO'];
+  const DOCUMENTOS = [...(CORO ? ['RECEPCION'] : []), 'RESP_IC', 'NOTA_CG', 'SOLICITUDES', 'CONSENTIMIENTO', 'INFORME', 'REFERENCIA', 'MATERIALES', 'RECIPE', 'DAMERO'];
   const EVALUACIONES = ['EVAL_SEMINARIO', 'EVAL_FICHAS', 'EVAL_REVISTA', 'EVAL_GUARDIA', 'EVAL_PROCEDIMIENTOS'];
   const IMPRIMIBLES_DIRECTO = ['CURVA_TERMICA', 'CURVA_GASTO', 'DAMERO_BLANCO'];
   const FORMATOS_CORO = CORO ? [...EVALUACIONES, 'SIGNOS_VITALES', ...IMPRIMIBLES_DIRECTO] : [];
@@ -320,6 +321,7 @@ const Carpetas = (() => {
   function origenPara(tipo, docs) {
     const p = {
       EVOLUCION: ['EVOLUCION', 'NOTA', ...HC],
+      RECEPCION: ['EVOLUCION', 'RECEPCION', ...HC, 'NOTA'],
       EGRESO: ['EGRESO', 'NOTA', 'EVOLUCION', ...HC],
       NOTA: [...HC, 'NOTA', 'CONSENTIMIENTO', 'SOLICITUDES'],
       RECIPE: ['RECIPE', 'EGRESO'],
