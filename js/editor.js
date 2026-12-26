@@ -414,7 +414,10 @@ const Editor = (() => {
       padre.append(destino);
       st.dependientes.push({ expr: c.visibleSi, grupo: destino });
     }
-    const valor = guardados[c.clave] != null ? guardados[c.clave] : (c.clave === 'NOM1' && guardados.NOMBRE != null ? guardados.NOMBRE : valorPorDefecto(c));
+    // 8.37 (Coro): mama normal y regiones de la nota de recepción guardadas vacías: vuelven a su texto de inicio (rellenaVacio de Esquema.kt)
+    const rellenar = INSTITUCION.clave === 'coro' && c.inicial && guardados[c.clave] != null && !guardados[c.clave].trim() &&
+      ((c.clave === 'PF_MAMAS' && guardados.mm_activa !== 'SÍ') || (st.mod === 'RECEPCION' && c.clave.startsWith('PF_') && c.visibleSi));
+    const valor = guardados[c.clave] != null && !rellenar ? guardados[c.clave] : (c.clave === 'NOM1' && guardados.NOMBRE != null ? guardados.NOMBRE : valorPorDefecto(c));
     if (c.siNo) { const w = interruptor(c, valor); destino.append(w.el); st.campos.set(c.clave, w); return; }
     destino.append(etiqueta(c.etiqueta));
     let w;
