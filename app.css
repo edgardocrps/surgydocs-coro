@@ -347,8 +347,7 @@ textarea.campo { resize: vertical; min-height: 84px; line-height: 1.4; }
   background: var(--sup); color: var(--texto); font: inherit; font-weight: 700; font-size: 13.5px; text-align: left; cursor: pointer; }
 .carpeta-guardia-n { background: var(--prim); color: #fff; border-radius: 12px; padding: 3px 10px; font-size: 12px; }
 
-/* ------------------------------------------------------------ 8.24: diseños Suave y Cálido (Ajustes > Diseño) */
-.mosaico .m-flecha, .mosaico .m-flecha2 { display: none; }
+/* ------------------------------------------------------------ 8.24: colores de Suave y Cálido (la forma de cada tema está en temas.css) */
 :root[data-diseno="suave"] {
   --navy: #262B28; --navy-claro: #3A403C; --navy-texto: #C9CFCB; --cian: #5CC796; --cian-suave: #DDF3E7; --cian-texto: #2E8F62; --cian-chip: #E1EFE7;
   --gris: #E2E6E3; --gris-osc: #CFD5D1; --fondo: #E9ECEA; --suave: #7B827E; --texto: #1F2421; --sup: #FBFCFB; --campo: #F6F8F6; --buscador: #FBFCFB;
@@ -374,8 +373,6 @@ textarea.campo { resize: vertical; min-height: 84px; line-height: 1.4; }
   --cab: #1A140D; --cab-texto: #F1E7D8; --cab-sub: #F6A651; --cab-dato: #261D14;
 }
 @media (prefers-color-scheme: dark) {
-  :root[data-tema="auto"]:not([data-diseno="clasico"]) .mosaico.dis,
-  :root[data-tema="auto"]:not([data-diseno="clasico"]) .mosaico2.dis { --c0f: #34306B; --c0i: #D9D6FA; --c1f: #5A4810; --c1i: #F6E3A1; --c2f: #1E4A3A; --c2i: #CDEBDD; --c3f: #43296B; --c3i: #E3D5F7; --c4f: #5E3215; --c4i: #F9D9C2; --c5f: #1E3D5E; --c5i: #D3E6F8; }
   :root[data-diseno="suave"][data-tema="auto"] {
     --texto: #E7EBE8; --sup: #1F2320; --campo: #262B27; --buscador: #242925; --prim: #3A403C; --nav-act: #5CC796; --nav-act-texto: #141715; --ver: #243A2F; --casilla: #262B27; --hint: #7F8882;
     --gris: #2E3330; --gris-osc: #434A45; --fondo: #141715; --suave: #A2ABA5; --cian-suave: #1D3A2C; --cian-chip: #243A2F; --cian-texto: #7FD9AE;
@@ -387,35 +384,6 @@ textarea.campo { resize: vertical; min-height: 84px; line-height: 1.4; }
     --cab: #1A140D; --cab-texto: #F1E7D8; --cab-sub: #F6A651; --cab-dato: #261D14;
   }
 }
-:root[data-tema="oscuro"]:not([data-diseno="clasico"]) .mosaico.dis,
-:root[data-tema="oscuro"]:not([data-diseno="clasico"]) .mosaico2.dis { --c0f: #34306B; --c0i: #D9D6FA; --c1f: #5A4810; --c1i: #F6E3A1; --c2f: #1E4A3A; --c2i: #CDEBDD; --c3f: #43296B; --c3i: #E3D5F7; --c4f: #5E3215; --c4i: #F9D9C2; --c5f: #1E3D5E; --c5i: #D3E6F8; }
-.mosaico.dis.c0, .mosaico2.dis.c0 { --fo: var(--c0f); --ic: var(--c0i); } .mosaico.dis.c1, .mosaico2.dis.c1 { --fo: var(--c1f); --ic: var(--c1i); }
-.mosaico.dis.c2, .mosaico2.dis.c2 { --fo: var(--c2f); --ic: var(--c2i); } .mosaico.dis.c3, .mosaico2.dis.c3 { --fo: var(--c3f); --ic: var(--c3i); }
-.mosaico.dis.c4, .mosaico2.dis.c4 { --fo: var(--c4f); --ic: var(--c4i); } .mosaico.dis.c5, .mosaico2.dis.c5 { --fo: var(--c5f); --ic: var(--c5i); }
-:root:not([data-diseno="clasico"]) .cabecera { border-radius: 0; padding-bottom: 6px; }
-:root:not([data-diseno="clasico"]) .tarjeta, :root:not([data-diseno="clasico"]) .fila-tarjeta, :root:not([data-diseno="clasico"]) .mosaico2 { border-radius: var(--radio); box-shadow: none; }
-:root:not([data-diseno="clasico"]) .rejilla-dis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
-.mosaico.dis { position: relative; display: block; text-align: left; min-height: 100px; border-radius: var(--radio); box-shadow: none; padding: 12px 12px 10px; }
-.mosaico.dis .m-t { text-align: left; margin: 0; font-size: 12.5px; }
-.mosaico.dis .insignia { width: 36px; height: 36px; border-radius: 12px; background: var(--fo); color: var(--ic); }
-.mosaico2.dis .insignia { border-radius: 12px; background: var(--fo); color: var(--ic); }
-:root[data-diseno="suave"] .mosaico.dis { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; }
-:root[data-diseno="suave"] .mosaico.dis .m-flecha { display: inline-flex; position: absolute; right: 10px; bottom: 11px; width: 16px; height: 16px; color: var(--hint); }
-:root[data-diseno="suave"] .mosaico.dis .m-t { padding-right: 18px; }
-:root[data-diseno="calido"] .mosaico.dis { background: var(--fo); color: var(--ic); min-height: 112px; display: flex; flex-direction: column; justify-content: flex-start; }
-:root[data-diseno="calido"] .mosaico.dis .insignia { position: absolute; left: 8px; bottom: 6px; width: 50px; height: 50px; background: transparent; }
-:root[data-diseno="calido"] .mosaico.dis .insignia .icono { width: 80%; height: 80%; }
-:root[data-diseno="calido"] .mosaico.dis .m-flecha2 { display: flex; position: absolute; right: 9px; bottom: 9px; width: 28px; height: 28px; border-radius: 50%; background: var(--ic); color: var(--fo); align-items: center; justify-content: center; }
-:root[data-diseno="calido"] .mosaico.dis .m-flecha2 .icono { width: 16px; height: 16px; }
-:root:not([data-diseno="clasico"]) .barra-inferior { left: 12px; right: 12px; bottom: calc(10px + var(--abajo)); max-width: calc(var(--ancho) - 24px); margin: 0 auto; padding: 7px 4px; border-radius: 30px; box-shadow: 0 4px 16px rgba(0,0,0,.10); }
-:root:not([data-diseno="clasico"]) .fab { bottom: calc(92px + var(--abajo)); border-radius: 22px; }
-/* resumen con anillo (Cálido) */
-.anillo-tarjeta { display: flex; align-items: center; gap: 14px; background: var(--cab-dato); border-radius: 22px; padding: 10px 14px 10px 12px; margin-top: 14px; }
-.anillo-tarjeta svg { width: 78px; height: 78px; flex: none; }
-.anillo-leyenda { font-size: 13px; line-height: 1.75; color: var(--texto); }
-.anillo-leyenda b { font-weight: 800; }
-.anillo-punto { font-size: 11px; margin-right: 6px; }
-
 /* 8.35: imprimir varios documentos (SurgyDocs C) */
 .lote-dia { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px 4px; }
 .lote-todos { color: var(--cian-texto, var(--prim)); font-size: 11.5px; font-weight: 800; padding: 8px 4px 8px 10px; }

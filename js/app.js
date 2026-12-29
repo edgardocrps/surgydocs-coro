@@ -26,7 +26,9 @@ const App = (() => {
 
   // ------------------------------------------------------------------ navegación
 
+  let vistaAnterior = '';
   function mostrar(i) {
+    const sentido = i >= actual ? 1 : -1;
     actual = i;
     if (i !== 1) carpetaAbierta = null;
     pantalla.textContent = '';
@@ -38,18 +40,34 @@ const App = (() => {
     else if (i === 3) formatos();
     else ajustes();
     fab.hidden = i > 2;
+    pantalla.dataset.vista = i;
+    // 8.39: el movimiento del tema solo al pasar de una pantalla a otra (no al redibujar la misma)
+    const vista = i + '|' + (carpetaAbierta || '');
+    if (vistaAnterior && vista !== vistaAnterior) Temas.entrar(pantalla, sentido);
+    vistaAnterior = vista;
     requestAnimationFrame(() => ajustarTextos(pantalla));
     barra.querySelectorAll('.nav-item').forEach((b, k) => b.classList.toggle('activo', k === i));
+    ubicarMarca();
     contenedor.scrollTop = 0;
+  }
+
+  /** Marca del menú (raya, ficha o punto, según el tema): se desliza hasta la pantalla elegida. */
+  function ubicarMarca() {
+    const m = barra.querySelector('.nav-marca'), b = barra.querySelector('.nav-item.activo');
+    if (!m) return;
+    m.style.opacity = b && b.offsetWidth ? '1' : '0';
+    if (b && b.offsetWidth) { m.style.width = b.offsetWidth + 'px'; m.style.transform = `translateX(${b.offsetLeft}px)`; }
   }
 
   const abrirHistoria = (id) => Editor.abrir({ id });
   const nuevaHistoria = (tipo) => Editor.abrir({ tipo });
 
-  function mostrarEditor(el) {
+  function mostrarEditor(el, tipo) {
     capaEditor.textContent = '';
     capaEditor.append(el);
+    capaEditor.className = 'capa-editor cf' + (puesto(tipo) % 6);
     capaEditor.hidden = false;
+    Temas.abrirEditor(capaEditor);
     document.body.classList.add('con-editor');
   }
   function cerrarEditor() {
@@ -95,7 +113,7 @@ const App = (() => {
       confirmarCuenta(r.correo, r.token);
     } }, h('span', 'Continuar con Google Drive'));
     capaLogin = h('div.login',
-      h('div.logo.grande', h('img', { src: 'iconos/logo.svg', alt: '' })),
+      diseno() === 'VIVO' ? Temas.organo() : diseno() === 'VERDE' ? Temas.petalo() : h('div.logo.grande', h('img', { src: 'iconos/logo.svg', alt: '' })),
       h('div.arranque-t', INSTITUCION.nombreApp),
       h('p.login-texto', 'Use la app de forma normal, con sus pacientes solo en este equipo, o conéctela con su cuenta de Google Drive para ver los mismos pacientes en cualquier equipo.'),
       continuar, h('div.login-sep'), boton, error);
@@ -131,10 +149,10 @@ const App = (() => {
 
   // ------------------------------------------------------------------ piezas
 
-  const cabecera = (titulo, sub) => h('header.cabecera', h('div.cab-sub', sub), h('div.cab-titulo', titulo));
+  const cabecera = (titulo, sub, persona = false) => h('header.cabecera' + (persona ? '.persona' : ''), h('div.cab-textos', h('div.cab-sub', sub), h('div.cab-titulo', persona ? titulo : rotulo(titulo))), clasico() ? Temas.ecg('chico') : diseno() === 'VERDE' ? Temas.petalo() : null);
   const cuerpo = () => h('div.cuerpo');
   function subtitulo(t, accion) {
-    return h('div.subtitulo', h('span', mayus(t)), accion ? h('button.enlace', { type: 'button', onclick: accion[1] }, mayus(accion[0])) : null);
+    return h('div.subtitulo', h('span', rotulo(mayus(t))), accion ? h('button.enlace', { type: 'button', onclick: accion[1] }, mayus(accion[0])) : null);
   }
   const tarjeta = (...hijos) => h('div.tarjeta', ...hijos);
   const dato = (t, v) => h('div.dato', h('div.dato-t', mayus(t)), h('div.dato-v', v));
@@ -142,86 +160,70 @@ const App = (() => {
 
   // ------------------------------------------------------------------ INICIO
 
-  function inicio() {
-    const todas = Almacen.listar();
-    const firma = Preferencias.firma();
-    const hoyTxt = Fecha.dmaCorto(new Date());
-    const cab = h('header.cabecera',
-      h('div.cab-fila', h('div.logo', h('img', { src: 'iconos/logo.svg', alt: '' })),
-        h('div', h('div.cab-titulo.chico', INSTITUCION.nombreApp), h('div.cab-sub', firma ? `${firma} · CIRUGÍA GENERAL` : 'CIRUGÍA GENERAL'))),
-      diseno() === 'CALIDO'
-        ? resumenAnillo(Fecha.corto(new Date()), todas.filter((r) => r.fecha.trim() === hoyTxt).length, Carpetas.agrupar(todas).length)
-        : h('div.datos', dato('Hoy', Fecha.corto(new Date())), dato('Ingresos hoy', String(todas.filter((r) => r.fecha.trim() === hoyTxt).length)),
-          dato('Pacientes', String(Carpetas.agrupar(todas).length))));
-    pantalla.append(cab);
-    const c = cuerpo();
+  let grupoVivo = 0;              // Vivo: grupo de formatos que se está viendo
+  const abiertosVerde = new Set(['Nuevo ingreso']);   // Verde: grupos de círculos abiertos
+  let carpetaSuave = 'Nuevo ingreso';   // Suave: carpeta abierta en el Inicio
 
+  /** 8.39: puesto de cada formato dentro de su grupo: un formato lleva siempre el mismo color, en el Inicio y al abrirlo. */
+  function puesto(id) {
+    for (const l of [HISTORIAS().map((m) => m.id), Carpetas.HOSPITALIZACION, Carpetas.DOCUMENTOS, Carpetas.FORMATOS_CORO, Carpetas.HERRAMIENTAS, Carpetas.ELECTIVOS]) { const i = l.indexOf(id); if (i >= 0) return i; }
+    return 0;
+  }
+  /** Formatos de un grupo listos para dibujarse con la cuadrícula de cada tema (Temas.cuadricula). */
+  function fichas(mods, alFijar) {
+    const fijas = alFijar ? HerrOrden.fijas() : [];
+    return mods.map((m) => {
+      const f = info(m.id);
+      return { id: m.id, icono: f.icono, puesto: puesto(m.id), fijada: fijas.includes(m.id), titulo: rotulo(m.seguimiento ? TITULOS[m.id] || f.corto : f.corto),
+        preparar: (b) => { b.setAttribute('aria-label', m.seguimiento ? m.nombre : 'Nueva historia de ' + m.nombre); if (alFijar) { b.classList.add('fijable'); pulsacionLarga(b, m.id, alFijar); } },
+        tocar: () => { if (!m.seguimiento) nuevaHistoria(m.id); else if (Date.now() >= ignorarClicHasta) elegirOrigen(m.id); } };
+    });
+  }
+  const cuadriculaDe = (ids) => Temas.cuadricula(fichas(segPorIds(ids)));
+  const gruposInicio = () => [['Hospitalización', Carpetas.HOSPITALIZACION], ['Documentos', Carpetas.DOCUMENTOS], ['Formatos', Carpetas.FORMATOS_CORO]].filter((g) => segPorIds(g[1]).length);
+  const nPacientes = (n) => `${n} ${n === 1 ? 'paciente' : 'pacientes'}`;
+  const nIngresos = (n) => (n === 0 ? 'Sin ingresos hoy' : n === 1 ? '1 ingreso hoy' : `${n} ingresos hoy`);
+  const detalle = (r) => `${rotulo(mayus(nombreCorto(r.tipo)))}, editada ${Fecha.haceCuanto(r.modificado)}`;
+
+  function avisosInicio(c, p) {
     if (Nube.disponible() && Nube.cuenta() && Nube.necesitaReconectar()) {
       c.append(h('button.recordatorio', { type: 'button', onclick: reconectar },
         'SU CUENTA DE GOOGLE NECESITA CONECTARSE DE NUEVO Y SUS PACIENTES NO SE ESTÁN SINCRONIZANDO.\nTOQUE AQUÍ PARA RECONECTAR.'));
     }
-
     const dias = Copia.diasSinCopia();
-    if (todas.length && (dias == null || dias >= 7)) {
+    if (p.todas.length && (dias == null || dias >= 7)) {
       c.append(h('button.recordatorio', { type: 'button', onclick: guardarCopia },
         (dias == null ? 'AÚN NO HA GUARDADO UNA COPIA DE SEGURIDAD.' : `HACE ${dias} DÍAS DE SU ÚLTIMA COPIA DE SEGURIDAD.`) +
         (esWindows ? '\nTOQUE AQUÍ PARA GUARDARLA (USB, ONEDRIVE O GOOGLE DRIVE).' : '\nTOQUE AQUÍ PARA GUARDARLA EN ARCHIVOS O GOOGLE DRIVE.')));
     }
-
-    const hoyEv = Agenda.delDia(Fecha.hoy()), mananaEv = Agenda.delDia(Fecha.manana());
-    if (hoyEv.length || mananaEv.length) {
-      c.append(subtitulo('Agenda', ['Ver agenda', () => mostrar(2)]));
-      const t = tarjeta();
-      for (const [cuando, l] of [['HOY', hoyEv], ['MAÑANA', mananaEv]]) if (l.length) {
-        t.append(h('div.etiqueta-suave', cuando));
-        for (const e of l) t.append(filaEvento(e, true));
-      }
-      c.append(t);
+  }
+  function agendaInicio(c, p) {
+    if (!p.hoy.length && !p.manana.length) return;
+    c.append(subtitulo('Agenda', ['Ver agenda', () => mostrar(2)]));
+    const t = tarjeta(); t.classList.add('agenda-hoy');
+    for (const [cuando, l] of [['HOY', p.hoy], ['MAÑANA', p.manana]]) if (l.length) {
+      t.append(h('div.etiqueta-suave', cuando));
+      for (const e of l) t.append(filaEvento(e, true));
     }
-
-    if (todas[0]) {
-      const r = todas[0];
-      c.append(subtitulo('Continuar'));
-      c.append(h('button.continuar', { type: 'button', onclick: () => abrirHistoria(r.id) },
-        insigniaIcono(info(r.tipo).icono, 'marino-claro'),
-        h('div.textos', h('div.t1', r.nombre), h('div.t2', `${mayus(modulo(r.tipo).nombre)} · EDITADA ${mayus(Fecha.haceCuanto(r.modificado))}`)),
-        icono('siguiente', 'cian')));
-    }
-
-    c.append(subtitulo('Emergencia · nuevo ingreso', ['Ver formatos', () => mostrar(3)]));
-    // 8.24: Clásico en 3 columnas; Suave y Cálido en 2, cada historia con su color
-    const rej = h(clasico() ? 'div.rejilla3' : 'div.rejilla-dis');
-    HISTORIAS().forEach((m, i) => {
-      const f = info(m.id);
-      rej.append(h('button.mosaico' + (clasico() ? '' : '.dis.c' + (i % 6)), { type: 'button', 'aria-label': 'Nueva historia de ' + m.nombre, onclick: () => nuevaHistoria(m.id) },
-        insigniaIcono(f.icono, 'marino'), h('div.m-t.ajustar', { 'data-grupo': 'emergencia' }, f.corto),
-        h('span.m-flecha', icono('siguiente')), h('span.m-flecha2', icono('siguiente'))));
-    });
-    c.append(rej);
-    c.append(subtitulo('Hospitalización'), rejillaSeguimiento(Carpetas.HOSPITALIZACION));
-    c.append(subtitulo('Documentos'), rejillaSeguimiento(Carpetas.DOCUMENTOS));
-    if (Carpetas.FORMATOS_CORO.length) c.append(subtitulo('Formatos'), rejillaSeguimiento(Carpetas.FORMATOS_CORO));
-    // 8.11: fijadas y más usadas primero; el resto con "Ver todas" (mantén pulsada una para fijarla)
-    const contHerr = h('div');
-    const llenarHerr = () => {
-      contHerr.textContent = '';
-      const herr = HerrOrden.ordenar(Carpetas.HERRAMIENTAS);
-      const visibles = 8;
-      contHerr.append(rejillaSeguimiento(herr.slice(0, visibles), llenarHerr));
-      if (herr.length > visibles) {
-        const resto = rejillaSeguimiento(herr.slice(visibles), llenarHerr);
-        resto.hidden = !herrTodas;
-        const ver = h('button.enlace.ver-todas', { type: 'button' }, herrTodas ? 'VER MENOS' : `VER TODAS (${herr.length})`);
-        ver.addEventListener('click', () => { herrTodas = !herrTodas; resto.hidden = !herrTodas; ver.textContent = herrTodas ? 'VER MENOS' : `VER TODAS (${herr.length})`; requestAnimationFrame(() => ajustarTextos(pantalla)); });
-        contHerr.append(ver, resto);
-      }
+    c.append(t);
+  }
+  /** 8.11: herramientas fijadas y más usadas primero; el resto con "Ver todas" (mantén pulsada una para fijarla). */
+  function herramientasInicio() {
+    const cont = h('div');
+    const llenar = () => {
+      cont.textContent = '';
+      const l = fichas(segPorIds(HerrOrden.ordenar(Carpetas.HERRAMIENTAS)), llenar);
+      cont.append(Temas.cuadricula(herrTodas ? l : l.slice(0, 8)));
+      if (l.length > 8) cont.append(h('button.enlace.ver-todas', { type: 'button', onclick: () => { herrTodas = !herrTodas; llenar(); } }, herrTodas ? 'VER MENOS' : `VER TODAS (${l.length})`));
+      cont.append(h('div.etiqueta-suave.centro', 'MANTÉN PULSADA UNA HERRAMIENTA PARA FIJARLA ARRIBA'));
       requestAnimationFrame(() => ajustarTextos(pantalla));
     };
-    llenarHerr();
-    c.append(subtitulo('Herramientas'), contHerr, h('div.etiqueta-suave.centro', 'MANTÉN PULSADA UNA HERRAMIENTA PARA FIJARLA ARRIBA'));
-    if (Carpetas.ELECTIVOS.length) c.append(subtitulo('Electivos'), rejillaSeguimiento(Carpetas.ELECTIVOS));
-
-    const electivos = todas.filter((r) => Carpetas.ELECTIVOS.includes(r.tipo));
+    llenar();
+    return cont;
+  }
+  /** Final del Inicio: electivos, próximas cirugías y pacientes recientes. */
+  function finInicio(c, p) {
+    const electivos = p.todas.filter((r) => Carpetas.ELECTIVOS.includes(r.tipo));
     if (electivos.length) {
       const cuenta = new Map();
       for (const r of electivos) { const e = (Almacen.cargar(r.id).el_estado || '').trim() || 'EN PREPARACIÓN'; cuenta.set(e, (cuenta.get(e) || 0) + 1); }
@@ -230,18 +232,144 @@ const App = (() => {
     }
     const qx = Agenda.cirugias().filter((e) => e.fecha >= Fecha.hoy()).sort((a, b) => (a.fecha < b.fecha ? -1 : 1));
     if (qx.length) {
-      c.append(h('div.etiqueta-suave.margen', 'PRÓXIMAS CIRUGÍAS'));
+      c.append(subtitulo('Próximas cirugías'));
       for (const e of qx.slice(0, 5)) c.append(filaEvento(e, false));
     }
-
-    const carpetas = Carpetas.agrupar(todas);
-    if (carpetas.length) {
+    if (p.carpetas.length) {
       c.append(subtitulo('Pacientes recientes', ['Ver todos', () => mostrar(1)]));
-      for (const cp of carpetas.slice(0, 3)) c.append(tarjetaCarpeta(cp));
-    } else {
-      c.append(vacio('AÚN NO HAY PACIENTES GUARDADOS.\nElija un formato arriba o toque NUEVO.'));
-    }
+      p.carpetas.slice(0, 3).forEach((cp, i) => c.append(tarjetaCarpeta(cp, i)));
+    } else c.append(vacio('AÚN NO HAY PACIENTES GUARDADOS.\nELIJA UN FORMATO ARRIBA O TOQUE NUEVO.'));
+  }
+
+  /** 8.39: el Inicio de cada tema es distinto; lo que hace cada botón es lo mismo en los cuatro. */
+  function inicio() {
+    const todas = Almacen.listar(), hoyTxt = Fecha.dmaCorto(new Date());
+    const p = { todas, carpetas: Carpetas.agrupar(todas), ingresos: todas.filter((r) => r.fecha.trim() === hoyTxt).length, ultima: todas[0],
+      firma: Preferencias.firma(), hoy: Agenda.delDia(Fecha.hoy()), manana: Agenda.delDia(Fecha.manana()) };
+    const c = cuerpo();
+    ({ SUAVE: inicioSuave, CALIDO: inicioCalido, VIVO: inicioVivo, VERDE: inicioVerde }[diseno()] || inicioClasico)(c, p);
+    finInicio(c, p);
     pantalla.append(c);
+  }
+
+  function inicioClasico(c, p) {
+    pantalla.append(h('header.cabecera.monitor',
+      h('div.cab-fila', h('div.crece', h('div.cab-titulo.chico', INSTITUCION.nombreApp), h('div.cab-sub', p.firma ? `${p.firma} · CIRUGÍA GENERAL` : 'CIRUGÍA GENERAL')), h('div.logo', h('img', { src: 'iconos/logo.svg', alt: '' }))),
+      Temas.ecg(),
+      h('div.datos', dato('Hoy', Fecha.corto(new Date())), dato('Ingresos hoy', String(p.ingresos)), dato('Pacientes', String(p.carpetas.length)))));
+    avisosInicio(c, p);
+    agendaInicio(c, p);
+    if (p.ultima) c.append(subtitulo('Continuar'), h('button.continuar', { type: 'button', onclick: () => abrirHistoria(p.ultima.id) },
+      h('div.textos', h('div.t1', p.ultima.nombre), h('div.t2', `${mayus(nombreCorto(p.ultima.tipo))} · EDITADA ${mayus(Fecha.haceCuanto(p.ultima.modificado))}`)), icono('siguiente', 'cian')));
+    c.append(subtitulo('Emergencia · nuevo ingreso', ['Ver formatos', () => mostrar(3)]), Temas.cuadricula(fichas(HISTORIAS())));
+    for (const [t, ids] of gruposInicio()) c.append(subtitulo(t), cuadriculaDe(ids));
+    c.append(subtitulo('Herramientas'), herramientasInicio());
+    if (Carpetas.ELECTIVOS.length) c.append(subtitulo('Electivos'), cuadriculaDe(Carpetas.ELECTIVOS));
+  }
+
+  function inicioSuave(c, p) {
+    const dia = new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+    pantalla.append(h('header.cabecera', h('div.cab-sub', dia[0].toUpperCase() + dia.slice(1)), h('div.cab-titulo', nIngresos(p.ingresos)),
+      h('div.cab-nota', `${nPacientes(p.carpetas.length)} en el archivador${p.firma ? ', ' + p.firma : ''}`)));
+    c.classList.add('archivador');
+    avisosInicio(c, p);
+    agendaInicio(c, p);
+    const l = [];
+    const agregar = (titulo, resumen, llenar) => {
+      const el = Temas.carpeta(l.length, titulo, resumen, carpetaSuave === titulo, llenar, (abierta) => {
+        carpetaSuave = abierta ? titulo : '';
+        if (!abierta) return;
+        for (const o of l) if (o !== el) o.cerrar();
+        setTimeout(() => { const y = el.getBoundingClientRect().top; if (el.isConnected && (y < 0 || y > innerHeight * 0.45)) contenedor.scrollBy({ top: y - 14, behavior: 'smooth' }); }, 360);
+      });
+      l.push(el);
+    };
+    const cuantos = (n) => (n === 1 ? '1 formato' : `${n} formatos`);
+    if (p.ultima) agregar('Continuar', p.ultima.nombre, (x) => x.append(Temas.cuadricula(p.todas.slice(0, 3).map((r) => ({ icono: info(r.tipo).icono, titulo: r.nombre, sub: detalle(r), tocar: () => abrirHistoria(r.id) })))));
+    const grupo = (t, mods) => agregar(t, cuantos(mods.length), (x) => x.append(Temas.cuadricula(fichas(mods))));
+    grupo('Nuevo ingreso', HISTORIAS());
+    for (const [t, ids] of gruposInicio()) grupo(t, segPorIds(ids));
+    agregar('Herramientas', cuantos(segPorIds(Carpetas.HERRAMIENTAS).length), (x) => x.append(herramientasInicio()));
+    if (Carpetas.ELECTIVOS.length) grupo('Electivos', segPorIds(Carpetas.ELECTIVOS));
+    c.append(h('div.arch', l));
+  }
+
+  function inicioCalido(c, p) {
+    const s = Temas.saludo().split(' ');
+    pantalla.append(h('header.cabecera.saludo', h('div.cab-titulo.crece', s[0], h('br'), s[1]),
+      h('button.anillo-caja', { type: 'button', 'aria-label': 'Pacientes', onclick: () => mostrar(1) }, Temas.anillo(p.carpetas.length ? p.ingresos / p.carpetas.length : 0, p.carpetas.length), h('span', p.carpetas.length === 1 ? 'paciente' : 'pacientes'))));
+    avisosInicio(c, p);
+    c.append(h('button.bl.portada', { type: 'button', style: '--n:0', onclick: () => (p.ultima ? abrirHistoria(p.ultima.id) : elegirFormato()) },
+      h('span.p-n', h('big', String(p.ingresos)), h('span', p.ingresos === 1 ? 'ingreso' : 'ingresos', h('br'), 'hoy')),
+      h('span.p-s', p.ultima ? 'Siga con ' + p.ultima.nombre : 'Empiece una historia'), icono(p.ultima ? info(p.ultima.tipo).icono : 'mod_nota')));
+    agendaInicio(c, p);
+    c.append(subtitulo('Nuevo ingreso', ['Ver formatos', () => mostrar(3)]), Temas.cuadricula(fichas(HISTORIAS())));
+    for (const [t, ids] of gruposInicio()) c.append(subtitulo(t), cuadriculaDe(ids));
+    c.append(subtitulo('Herramientas'), herramientasInicio());
+    if (Carpetas.ELECTIVOS.length) c.append(subtitulo('Electivos'), cuadriculaDe(Carpetas.ELECTIVOS));
+  }
+
+  function inicioVivo(c, p) {
+    const medico = Preferencias.medico();
+    pantalla.append(h('header.cabecera.perfil', h('div.insignia.ava', medico ? iniciales(medico.replace('DRA.', '').replace('DR.', '')) : 'CG'),
+      h('div.crece', h('div.cab-sub', Temas.saludo()), h('div.cab-titulo.chico', p.firma || INSTITUCION.nombreApp)),
+      h('button.redondo', { type: 'button', 'aria-label': 'Buscar paciente', onclick: () => mostrar(1) }, icono('buscar'))));
+    avisosInicio(c, p);
+    c.append(h('div.hero', { onclick: elegirFormato }, h('p', nIngresos(p.ingresos)), h('h2', 'Nuevo', h('br'), 'ingreso'), h('p', nPacientes(p.carpetas.length)), Temas.organo(),
+      h('button.negro', { type: 'button', onclick: (e) => { e.stopPropagation(); elegirFormato(); } }, 'Elegir formato')));
+    agendaInicio(c, p);
+    if (p.ultima) {
+      const r = p.ultima;
+      c.append(subtitulo('Continuar', ['Ver todos', () => mostrar(1)]), h('button.tar', { type: 'button', onclick: () => abrirHistoria(r.id) },
+        h('span.fila', insignia(iniciales(r.nombre), 'marino'), h('span.textos', h('span.t1', r.nombre), h('span.t2', rotulo(mayus(nombreCorto(r.tipo))))), h('span.est', 'En curso')),
+        h('span.pie', (r.edad && String(r.edad).trim() ? `${r.edad} años, ` : '') + `editada ${Fecha.haceCuanto(r.modificado)}`)));
+    }
+    // Un grupo a la vez: las pastillas cambian las tarjetas sin salir del Inicio
+    const l = [['Historias', null], ...gruposInicio(), ['Herramientas', null], ...(Carpetas.ELECTIVOS.length ? [['Electivos', Carpetas.ELECTIVOS]] : [])];
+    const zona = h('div');
+    const llenar = (animar) => {
+      if (grupoVivo >= l.length) grupoVivo = 0;
+      const antes = zona.firstChild ? zona.firstChild.scrollLeft : 0;
+      zona.textContent = '';
+      const pas = Temas.pastillas(l.map((g) => g[0]), grupoVivo, (i) => { grupoVivo = i; llenar(true); });
+      const [t, ids] = l[grupoVivo];
+      const g = t === 'Historias' ? Temas.cuadricula(fichas(HISTORIAS())) : t === 'Herramientas' ? herramientasInicio() : cuadriculaDe(ids);
+      if (animar) g.classList.add('aparece');
+      zona.append(pas, g);
+      pas.scrollLeft = antes;
+    };
+    llenar(false);
+    c.append(subtitulo('Formatos', ['Ver detalle', () => mostrar(3)]), zona);
+  }
+
+  /** Verde: los días del último mes en puntos, la barra de hoy y los formatos en círculos encimados que se reparten al tocar el grupo. */
+  function inicioVerde(c, p) {
+    const medico = Preferencias.medico();
+    // "DR. EJEMPLO PRUEBA (R2)" -> "Dr. Ejemplo Prueba, R2"
+    const [nom, grado] = p.firma ? p.firma.replace(')', '').split(' (') : [];
+    const firma = nom ? nom.split(' ').map((x) => x.slice(0, 1) + x.slice(1).toLocaleLowerCase('es')).join(' ') + (grado === 'E' ? ', especialista' : grado ? ', ' + grado : '') : INSTITUCION.nombreApp;
+    const porDia = new Map();
+    for (const r of p.todas) { const f = r.fecha.trim(); porDia.set(f, (porDia.get(f) || 0) + 1); }
+    const n = [], dias = [];
+    for (let i = 29; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); n.push(porDia.get(Fecha.dmaCorto(d)) || 0); dias.push(d.toLocaleDateString('es', { day: 'numeric', month: 'short' }).replace('.', '')); }
+    const docs = (x) => (x === 1 ? '1 documento' : `${x} documentos`), total = n.reduce((a, b) => a + b, 0), tope = Math.max(...n), hoy = n[29];
+    pantalla.append(h('header.cabecera.dias-cab',
+      h('div.cab-fila', Temas.petalo(), h('span.crece'), h('button.insignia', { type: 'button', 'aria-label': 'Ajustes', onclick: () => mostrar(4) }, medico ? iniciales(medico.replace('DRA.', '').replace('DR.', '')) : 'CG')),
+      h('div.saludo-v' + (firma.length > 22 ? '.largo' : ''), `${Temas.saludo()},`, h('br'), `(${firma})`),
+      Temas.puntos(n, dias), h('div.dias-tot', `${docs(total)} en 30 días`),
+      Temas.sesgada(tope ? hoy / tope : 0, hoy ? `Hoy, ${docs(hoy)}` : 'Hoy, ninguno', tope ? `máximo ${tope}` : '', () => mostrar(1))));
+    c.classList.add('losas');
+    avisosInicio(c, p);
+    if (p.ultima) c.append(h('button.seguir', { type: 'button', onclick: () => abrirHistoria(p.ultima.id) }, h('span.circ', icono(info(p.ultima.tipo).icono)),
+      h('span.textos', h('b', 'Seguir con ' + p.ultima.nombre), h('small', detalle(p.ultima))), Temas.flecha()));
+    agendaInicio(c, p);
+    const grupo = (t, l, nota) => Temas.grupo(t, l, abiertosVerde.has(t), (ab) => (ab ? abiertosVerde.add(t) : abiertosVerde.delete(t)), nota);
+    c.append(grupo('Nuevo ingreso', fichas(HISTORIAS())));
+    for (const [t, ids] of gruposInicio()) c.append(grupo(t, fichas(segPorIds(ids))));
+    const zona = h('div');
+    const herramientas = () => { zona.textContent = ''; zona.append(grupo('Herramientas', fichas(segPorIds(HerrOrden.ordenar(Carpetas.HERRAMIENTAS)), herramientas), 'Mantén pulsada una herramienta para fijarla arriba')); };
+    herramientas(); c.append(zona);
+    if (Carpetas.ELECTIVOS.length) c.append(grupo('Electivos', fichas(segPorIds(Carpetas.ELECTIVOS))));
   }
 
   /** 7.1: nombre de cada formato en los botones del Inicio (solo el nombre, sin descripción). */
@@ -278,20 +406,6 @@ const App = (() => {
     el.addEventListener('click', (e) => { if (hecho) { hecho = false; e.preventDefault(); e.stopImmediatePropagation(); } }, true);
   }
 
-  function rejillaSeguimiento(ids, alFijar) {
-    const rej = h('div.rejilla2');
-    const mods = segPorIds(ids);
-    const fijas = alFijar ? HerrOrden.fijas() : [];
-    mods.forEach((m, i) => {
-      const f = info(m.id);
-      const b = h('button.mosaico2' + (i === 0 && mods.length % 2 === 1 ? '.ancho' : '') + (alFijar ? '.fijable' : '') + (clasico() ? '' : '.dis.c' + ((i + 1) % 6)), { type: 'button', onclick: () => { if (Date.now() < ignorarClicHasta) return; elegirOrigen(m.id); } },
-        insigniaIcono(f.icono, 'cian'), h('div.textos', h('div.t1.ajustar', { 'data-grupo': 'seguimiento' }, (fijas.includes(m.id) ? '★ ' : '') + (TITULOS[m.id] || f.corto))));
-      if (alFijar) pulsacionLarga(b, m.id, alFijar);
-      rej.append(b);
-    });
-    return rej;
-  }
-
   // ------------------------------------------------------------------ PACIENTES
 
   function pacientes() {
@@ -299,7 +413,7 @@ const App = (() => {
     const carpetas = Carpetas.agrupar(todas);
     pantalla.append(cabecera('PACIENTES', `${carpetas.length} PACIENTES · ${todas.length} DOCUMENTOS`));
     const c = cuerpo();
-    const buscar = h('input.buscar-campo', { type: 'search', placeholder: 'NOMBRE O CÉDULA', 'aria-label': 'Buscar paciente' });
+    const buscar = h('input.buscar-campo', { type: 'search', placeholder: rotulo('NOMBRE O CÉDULA'), 'aria-label': 'Buscar paciente' });
     buscar.value = filtroTexto;
     buscar.setAttribute('autocapitalize', 'characters');
     buscar.addEventListener('input', () => { filtroTexto = buscar.value; llenar(); });
@@ -344,22 +458,35 @@ const App = (() => {
           const abierta = buscando || (guardiaAbierta.has(clave) ? guardiaAbierta.get(clave) : porDefecto);
           lista.append(h('button.carpeta-guardia', { type: 'button', onclick: () => { guardiaAbierta.set(clave, !abierta); llenar(); } },
             h('span.carpeta-guardia-t', (abierta ? '▾  ' : '▸  ') + titulo), h('span.carpeta-guardia-n', String(l.length))));
-          if (abierta) for (const cp of l) lista.append(tarjetaCarpeta(cp));
+          if (abierta) l.forEach((cp, i) => lista.append(tarjetaCarpeta(cp, i)));
         };
         dias.forEach((dia, n) => carpetaGuardia(dia, `${guardias.has(dia) ? 'GUARDIA ' : ''}${Fecha.largo(dia)} ${dia.slice(0, 4)}`, grupos.get(dia), n === 0));
         return;
       }
-      for (const cp of items) lista.append(tarjetaCarpeta(cp));
+      items.forEach((cp, i) => lista.append(tarjetaCarpeta(cp, i)));
     }
     llenar();
   }
 
-  function tarjetaCarpeta(cp) {
+  function tarjetaCarpeta(cp, i = 0) {
+    if (diseno() === 'SUAVE') {   // 8.39: en Suave cada paciente es una carpeta que se abre ahí mismo y muestra sus hojas
+      const d = [];
+      if (cp.cedula.trim()) d.push('C.I. ' + cedulaBonita(cp.cedula));
+      if (cp.edad.trim()) d.push(`${cp.edad} años`);
+      d.push(`${cp.docs.length} ${cp.docs.length === 1 ? 'documento' : 'documentos'}`, Fecha.haceCuanto(cp.ultima));
+      const el = Temas.carpeta(i, cp.nombre, d.join(', '), false, (x) => {
+        for (const r of cp.docs) x.append(tarjetaDocumento(r));
+        x.append(h('div.acciones', boton('Abrir la carpeta', 'formatos', 'cian', () => { carpetaAbierta = cp.clave; mostrar(1); }),
+          h('button.menu', { type: 'button', 'aria-label': 'Opciones', onclick: () => opcionesCarpeta(cp) }, icono('menu'))));
+      });
+      el.classList.add('paciente');
+      return el;
+    }
     const partes = [];
     if (cp.cedula.trim()) partes.push('C.I. ' + cedulaBonita(cp.cedula));
     if (cp.edad.trim()) partes.push(`${cp.edad} AÑOS`);
     partes.push(`${cp.docs.length} ${cp.docs.length === 1 ? 'DOCUMENTO' : 'DOCUMENTOS'}`);
-    const el = h('div.fila-tarjeta',
+    const el = h('div.fila-tarjeta.cf' + (Math.max(0, HISTORIAS().findIndex((m) => cp.tipos.includes(m.id))) % 6),
       h('button.fila-principal', { type: 'button', 'aria-label': 'Carpeta de ' + cp.nombre, onclick: () => { carpetaAbierta = cp.clave; mostrar(1); } },
         insignia(iniciales(cp.nombre), 'marino'),
         h('div.textos', h('div.t1', cp.nombre), h('div.t2', partes.join('  ·  ')),
@@ -384,7 +511,7 @@ const App = (() => {
   function carpeta(clave) {
     const cp = Carpetas.agrupar(Almacen.listar()).find((c) => c.clave === clave);
     const d = Almacen.cargar(cp.docs[0].id);
-    const cab = cabecera(cp.nombre, 'CARPETA DEL PACIENTE');
+    const cab = cabecera(cp.nombre, 'CARPETA DEL PACIENTE', true);
     const partes = [];
     if (cp.cedula.trim()) partes.push('C.I. ' + cedulaBonita(cp.cedula));
     if (cp.edad.trim()) partes.push(`${cp.edad} AÑOS`);
@@ -509,10 +636,10 @@ const App = (() => {
   }
 
   function tarjetaDocumento(r) {
-    return h('div.fila-tarjeta.doc',
+    return h('div.fila-tarjeta.doc.cf' + (puesto(r.tipo) % 6),
       h('button.fila-principal', { type: 'button', onclick: () => abrirHistoria(r.id) },
         insigniaIcono(info(r.tipo).icono, 'cian-suave'),
-        h('div.textos', h('div.t1', mayus(modulo(r.tipo).nombre)),
+        h('div.textos', h('div.t1', rotulo(mayus(modulo(r.tipo).nombre))),
           h('div.t2', (r.fecha.trim() ? `FECHA ${r.fecha}  ·  ` : '') + 'EDITADO ' + mayus(Fecha.haceCuanto(r.modificado))))),
       h('button.menu', { type: 'button', 'aria-label': 'Opciones', onclick: () => opciones(r) }, icono('menu')));
   }
@@ -528,8 +655,8 @@ const App = (() => {
 
   function filaFormato(m, alTocar) {
     const f = info(m.id);
-    return h('button.fila-formato', { type: 'button', onclick: alTocar }, insigniaIcono(f.icono, 'marino'),
-      h('div.textos', h('div.t1', mayus(m.nombre)), h('div.t2', f.desc)), icono('siguiente', 'suave'));
+    return h('button.fila-formato.cf' + (puesto(m.id) % 6), { type: 'button', onclick: alTocar }, insigniaIcono(f.icono, 'marino'),
+      h('div.textos', h('div.t1', rotulo(mayus(m.nombre))), h('div.t2', f.desc)), icono('siguiente', 'suave'));
   }
 
   function nuevoEnCarpeta(cp) {
@@ -637,8 +764,9 @@ const App = (() => {
       const evs = porDia.get(f) || [];
       const puntos = h('div.puntos');
       for (const t of [...new Set(evs.map((e) => e.tipo))].slice(0, 4)) puntos.append(h('span.punto', { style: { background: Agenda.color(t) } }));
+      const tinte = evs.length ? `--ev:${Agenda.color(evs[0].tipo)}` : '';
       rej.append(h('button.cal-dia' + (f === diaAgenda ? '.elegido' : f === hoy ? '.hoy' : '') + (evs.length ? '.con' : ''),
-        { type: 'button', 'aria-label': 'Día ' + n, onclick: () => { diaAgenda = f; mostrar(2); } }, h('span', String(n)), puntos));
+        { type: 'button', style: tinte, 'aria-label': 'Día ' + n, onclick: () => { diaAgenda = f; mostrar(2); } }, h('span', String(n)), puntos));
     }
     c.append(h('div.tarjeta.cal', rej));
     c.append(subtitulo(Fecha.largo(diaAgenda), ['Agregar', nuevoEvento]));
@@ -665,7 +793,7 @@ const App = (() => {
     const aplicar = () => Almacen.ponerPref('ajustes', { rec_activo: sw.checked ? 'SÍ' : 'NO', rec_hora: hora.value || '19:00', rec_mismo_dia: sw2.checked ? 'SÍ' : 'NO' });
     sw.addEventListener('change', aplicar); sw2.addEventListener('change', aplicar); hora.addEventListener('change', aplicar);
     t.append(h('label.fila-si-no', h('span', 'Avisarme el día anterior'), sw),
-      h('label.fila-hora', h('span', 'HORA DEL AVISO'), hora),
+      h('label.fila-hora', h('span', rotulo('HORA DEL AVISO')), hora),
       h('label.fila-si-no', h('span', 'También el mismo día a las 6:00 AM'), sw2),
       h('p.nota', esWindows
         ? 'Ejemplo: "Mañana tienes guardia. ¡Prepárate!". En la computadora el aviso aparece al abrir la app. Para recibirlo en el teléfono, use "Agregar al calendario" y abra el archivo allí.'
@@ -757,9 +885,11 @@ const App = (() => {
       c.append(subtitulo(titulo));
       for (const m of mods) {
         const f = info(m.id);
-        c.append(tarjeta(h('div.fila', insigniaIcono(f.icono, 'marino'), h('div.textos', h('div.t1', mayus(m.nombre)), h('div.t2', f.desc))),
+        const t = tarjeta(h('div.fila', insigniaIcono(f.icono, 'marino'), h('div.textos', h('div.t1', rotulo(mayus(m.nombre))), h('div.t2', f.desc))),
           h('div.hojas', f.hojas),
-          boton(m.seguimiento ? 'Nuevo' : 'Nueva historia', 'mas', 'marino ancho', () => (m.seguimiento ? elegirOrigen(m.id) : nuevaHistoria(m.id)))));
+          boton(m.seguimiento ? 'Nuevo' : 'Nueva historia', 'mas', 'marino ancho', () => (m.seguimiento ? elegirOrigen(m.id) : nuevaHistoria(m.id))));
+        t.classList.add('ficha-f', 'cf' + (puesto(m.id) % 6));
+        c.append(t);
       }
     }
     pantalla.append(c);
@@ -791,25 +921,12 @@ const App = (() => {
     document.documentElement.setAttribute('data-diseno', d.toLowerCase());
     const oscuro = t === 'OSCURO' || (t === 'AUTO' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     const m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', d === 'SUAVE' ? (oscuro ? '#141715' : '#E9ECEA') : d === 'CALIDO' ? (oscuro ? '#1A140D' : '#FBF3E6') : '#15233B');
+    if (m) m.setAttribute('content', d === 'SUAVE' ? (oscuro ? '#141715' : '#E9ECEA') : d === 'CALIDO' ? (oscuro ? '#1A140D' : '#FBF3E6') : d === 'VIVO' ? (oscuro ? '#0F161A' : '#F4F7F7') : d === 'VERDE' ? (oscuro ? '#000000' : '#6BB99A') : '#15233B');
   }
 
-  /** 8.24: diseño de la app (Ajustes > Diseño): CLASICO (por defecto), SUAVE o CALIDO. */
-  function diseno() { try { return localStorage.getItem('surgydocs_diseno') || 'CLASICO'; } catch (_) { return 'CLASICO'; } }
+  /** 8.24 / 8.39: tema de la app (Ajustes > Diseño): CLASICO (por defecto), SUAVE, CALIDO, VIVO o VERDE. */
+  function diseno() { return Temas.actual(); }
   function clasico() { return diseno() === 'CLASICO'; }
-
-  /** 8.24 (Cálido): resumen del día con anillo (ingresos de hoy sobre el total de pacientes). */
-  function resumenAnillo(hoy, ingresos, pacientes) {
-    const r = 33, l = 2 * Math.PI * r, f = pacientes > 0 ? Math.min(1, ingresos / pacientes) : 0;
-    const svg = `<svg viewBox="0 0 86 86" aria-hidden="true"><circle cx="43" cy="43" r="${r}" fill="none" stroke="var(--gris)" stroke-width="9"/>` +
-      `<circle cx="43" cy="43" r="${r}" fill="none" stroke="var(--cian)" stroke-width="9" stroke-linecap="round" stroke-dasharray="${Math.max(4, l * f).toFixed(1)} ${l.toFixed(1)}" transform="rotate(-90 43 43)"/>` +
-      `<text x="43" y="49" text-anchor="middle" font-size="18" font-weight="800" fill="var(--texto)">${pacientes}</text></svg>`;
-    const caja = h('div.anillo-tarjeta');
-    caja.innerHTML = svg;
-    const linea = (color, rot, v) => h('div', h('span.anillo-punto', { style: 'color:' + color }, '●'), rot + '  ', h('b', v));
-    caja.append(h('div.anillo-leyenda', linea('var(--suave)', 'Hoy', hoy), linea('var(--cian)', 'Ingresos hoy', String(ingresos)), linea('var(--gris-osc)', 'Pacientes', String(pacientes))));
-    return caja;
-  }
 
   function ajustes() {
     pantalla.append(cabecera('AJUSTES', `VERSIÓN ${VERSION} · ${esWindows ? 'WINDOWS' : 'IPHONE / WEB'}`));
@@ -842,19 +959,9 @@ const App = (() => {
 
     c.append(subtitulo('Apariencia'));
     {
-      // 8.24: diseño de la app
-      const fila = h('div.grados.tres');
-      for (const [d, rot] of [['CLASICO', '1. CLÁSICO'], ['SUAVE', '2. SUAVE'], ['CALIDO', '3. CÁLIDO']]) {
-        const b = h('button.filtro', { type: 'button', onclick: () => {
-          if (d === diseno()) return;
-          try { localStorage.setItem('surgydocs_diseno', d); } catch (_) {}
-          aplicarTema(); mostrar(4);
-        } }, rot);
-        b.classList.toggle('activo', d === diseno());
-        fila.append(b);
-      }
-      c.append(tarjeta(h('div.etiqueta', 'DISEÑO'), fila,
-        h('p.nota', 'Clásico: azul oscuro. Suave: gris perla con colores pastel. Cálido: crema con tarjetas de colores.')));
+      // 8.39: cada tema cambia toda la pantalla; al elegir otro la app se cierra y vuelve a entrar con él
+      c.append(tarjeta(h('div.etiqueta', 'DISEÑO'), Temas.selector(),
+        h('p.nota', 'Al elegir un tema, la aplicación se cierra y vuelve a abrirse con él. Sus pacientes y los documentos no cambian.')));
     }
     {
       const actual = (() => { try { return localStorage.getItem('surgydocs_tema') || 'CLARO'; } catch (_) { return 'CLARO'; } })();
@@ -971,8 +1078,10 @@ const App = (() => {
     contenedor.append(pantalla);
     fab = h('button.fab', { type: 'button', onclick: accionFab }, icono('mas'), h('span', 'Nuevo'));
     barra = h('nav.barra-inferior');
+    barra.append(h('i.nav-marca', { 'aria-hidden': 'true' }));
     [['INICIO', 'inicio'], ['PACIENTES', 'pacientes'], ['AGENDA', 'agenda'], ['FORMATOS', 'formatos'], ['AJUSTES', 'ajustes']].forEach(([t, ic], i) => {
-      barra.append(h('button.nav-item', { type: 'button', onclick: () => { if (i === 1) carpetaAbierta = null; mostrar(i); } }, h('span.nav-ico', icono(ic)), h('span.nav-t.ajustar', { 'data-grupo': 'barra' }, t)));
+      if (i === 3) barra.append(h('button.nav-mas', { type: 'button', 'aria-label': 'Nuevo', onclick: accionFab }, icono('mas')));   // Cálido: botón central
+      barra.append(h('button.nav-item.nav-' + ic, { type: 'button', 'aria-label': t, onclick: () => { if (i === 1) carpetaAbierta = null; mostrar(i); } }, h('span.nav-ico', icono(ic)), h('span.nav-t.ajustar', { 'data-grupo': 'barra' }, t)));
     });
     requestAnimationFrame(() => ajustarTextos(barra));
     capaEditor = h('div.capa-editor', { hidden: true });
@@ -985,7 +1094,8 @@ const App = (() => {
       arranque.addEventListener('click', quitar);
       setTimeout(quitar, Math.max(0, 2400 - (performance.now() - inicioCarga)));
     }
-    window.addEventListener('resize', () => ajustarTextos(document.body));
+    window.addEventListener('resize', () => { ajustarTextos(document.body); ubicarMarca(); });
+    barra.addEventListener('transitionend', (e) => { if (e.target !== barra.querySelector('.nav-marca')) ubicarMarca(); });
     avisoAgenda();
     // 8.3: cuenta de Google (solo en la app de Windows): obligatoria la primera vez; después queda guardada
     if (Nube.disponible()) {

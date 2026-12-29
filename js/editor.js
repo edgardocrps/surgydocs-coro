@@ -90,7 +90,7 @@ const Editor = (() => {
     const inp = h('input.interruptor', { type: 'checkbox', 'aria-label': mayus(c.etiqueta) });
     inp.checked = valor === 'SÍ';
     inp.addEventListener('change', () => cambio(c.clave));
-    const fila = h('label.fila-si-no', h('span', mayus(c.etiqueta)), inp);
+    const fila = h('label.fila-si-no', h('span', rotulo(mayus(c.etiqueta))), inp);
     return { el: fila, leer: () => (inp.checked ? 'SÍ' : 'NO'), escribir: (v) => { inp.checked = v === 'SÍ'; } };
   }
 
@@ -122,7 +122,7 @@ const Editor = (() => {
     inp.setAttribute('autocapitalize', 'characters');
     inp.setAttribute('autocomplete', 'off');
     inp.setAttribute('spellcheck', 'false');
-    if (c.ayuda) inp.placeholder = mayus(c.ayuda);
+    if (c.ayuda) inp.placeholder = rotulo(mayus(c.ayuda));
     const t = c.teclado;
     // 8.22 (solo SurgyDocs C): número de historia con teclado numérico; 6 dígitos -> 29-58-38
     const nh = !multi && c.clave === 'NH' && INSTITUCION.clave === 'coro';
@@ -160,7 +160,7 @@ const Editor = (() => {
         inp.focus(); try { inp.setSelectionRange(p + 1, p + 1); } catch (_) {}
         cambio(c.clave);
       } }, '/'));
-      if (c.unidad) extra.push(h('div.unidad', mayus(c.unidad)));
+      if (c.unidad) extra.push(h('div.unidad', Temas.actual() === 'CLASICO' ? mayus(c.unidad) : c.unidad));
       campoEl = h('div.con-unidad', inp, ...extra);
     }
     padre.append(campoEl);
@@ -277,9 +277,9 @@ const Editor = (() => {
       lista.textContent = '';
       const q = quitados();
       const faltan = elementos.filter((e) => !q.has(e)).length;
-      resumen.textContent = !elementos.length ? 'ELIJA LA CIRUGÍA PARA VER LA LISTA'
+      resumen.textContent = rotulo(!elementos.length ? 'ELIJA LA CIRUGÍA PARA VER LA LISTA'
         : c.casillasAyuda ? `${c.casillasAyuda} · PENDIENTES: ${faltan} DE ${elementos.length}`
-        : `TOQUE LO QUE EL PACIENTE YA TIENE PARA QUITARLO · EN LA LISTA: ${faltan} DE ${elementos.length}`;
+        : `TOQUE LO QUE EL PACIENTE YA TIENE PARA QUITARLO · EN LA LISTA: ${faltan} DE ${elementos.length}`);
       for (const e of elementos) {
         const marcado = !q.has(e);
         lista.append(h('button.casilla' + (marcado ? '.marcada' : ''), { type: 'button', onclick: () => {
@@ -419,7 +419,11 @@ const Editor = (() => {
       ((c.clave === 'PF_MAMAS' && guardados.mm_activa !== 'SÍ') || (st.mod === 'RECEPCION' && c.clave.startsWith('PF_') && c.visibleSi));
     const valor = guardados[c.clave] != null && !rellenar ? guardados[c.clave] : (c.clave === 'NOM1' && guardados.NOMBRE != null ? guardados.NOMBRE : valorPorDefecto(c));
     if (c.siNo) { const w = interruptor(c, valor); destino.append(w.el); st.campos.set(c.clave, w); return; }
-    destino.append(etiqueta(c.etiqueta));
+    // 8.39 (Clásico): los datos cortos van como en una tabla, con el nombre a la izquierda
+    const enTabla = Temas.actual() === 'CLASICO' && !c.opciones && !c.multilinea && !c.casillas && !c.compartir && !c.salida && !c.fotos && !c.medicamentos && c.etiqueta.length <= 34;
+    const caja = enTabla ? h('div.en-tabla') : destino;
+    if (enTabla) destino.append(caja);
+    caja.append(etiqueta(c.etiqueta));
     let w;
     if (c.casillas) w = casillas(c, valor);
     else if (c.compartir) {
@@ -452,7 +456,7 @@ const Editor = (() => {
     } else if (c.fotos) w = fotos(c, valor);
     else if (c.medicamentos) w = medicamentos(c, valor);
     else if (c.opciones) w = chips(c, valor);
-    else { w = texto(c, valor, destino); st.campos.set(c.clave, w); return; }
+    else { w = texto(c, valor, caja); st.campos.set(c.clave, w); return; }
     destino.append(w.el);
     st.campos.set(c.clave, w);
   }
@@ -591,14 +595,20 @@ const Editor = (() => {
     }
     st.pestanas.forEach((p, i) => { if (p.contador) { p.contador.textContent = `${por[i]}/${tot[i]}`; p.contador.classList.toggle('completo', tot[i] > 0 && por[i] === tot[i]); } });
     st.barra.style.width = (visibles.length ? (100 * hechas / visibles.length) : 0) + '%';
-    st.avanceTexto.textContent = `${hechas} DE ${visibles.length} SECCIONES`;
+    if (Temas.actual() === 'VERDE') {   // un punto por sección
+      const pista = st.barra.parentNode;
+      while (pista.children.length < visibles.length + 1) pista.append(h('i'));
+      while (pista.children.length > visibles.length + 1) pista.lastChild.remove();
+      visibles.forEach((s, i) => pista.children[i + 1].classList.toggle('on', seccionCompleta(s)));
+    }
+    st.avanceTexto.textContent = rotulo(`${hechas} DE ${visibles.length} SECCIONES`);
   }
   function actualizarCabecera() {
     const n = nombreCompleto();
     // 8.10: las herramientas y formatos directos no son de un paciente: el título es el nombre del formato
-    if ((actual.modulo && actual.modulo.herramienta) || Carpetas.esDirecto(actual.mod)) { actual.nombreEl.textContent = mayus(actual.modulo.nombre); actual.nombreEl.classList.remove('sin-nombre'); return; }
-    if (actual.mod === 'SIGNOS_VITALES' && !n) { actual.nombreEl.textContent = 'CONTROL DE SIGNOS VITALES'; actual.nombreEl.classList.remove('sin-nombre'); return; }
-    actual.nombreEl.textContent = n || 'PACIENTE SIN NOMBRE';
+    if ((actual.modulo && actual.modulo.herramienta) || Carpetas.esDirecto(actual.mod)) { actual.nombreEl.textContent = rotulo(mayus(actual.modulo.nombre)); actual.nombreEl.classList.remove('sin-nombre'); return; }
+    if (actual.mod === 'SIGNOS_VITALES' && !n) { actual.nombreEl.textContent = rotulo('CONTROL DE SIGNOS VITALES'); actual.nombreEl.classList.remove('sin-nombre'); return; }
+    actual.nombreEl.textContent = n || rotulo('PACIENTE SIN NOMBRE');
     actual.nombreEl.classList.toggle('sin-nombre', !n);
   }
 
@@ -611,7 +621,7 @@ const Editor = (() => {
     st.actual = nueva;
     for (const s of st.secciones) s.tarjeta.hidden = !!s.oculta || s.pestana !== nueva;
     st.pestanas.forEach((p, k) => { p.pie.hidden = k !== nueva; p.celda.classList.toggle('activa', k === nueva); });
-    st.botonVista.querySelector('.fl-texto').textContent = `VISTA PREVIA · HOJA ${st.pestanas[nueva].hoja}`;
+    st.botonVista.querySelector('.fl-texto').textContent = Temas.actual() === 'CLASICO' ? `VISTA PREVIA · HOJA ${st.pestanas[nueva].hoja}` : `Ver hoja ${st.pestanas[nueva].hoja}`;
     st.scroll.scrollTop = st.pestanas[nueva].desplazamiento;
     requestAnimationFrame(() => ajustarTextos(st.scroll));
     st.pestanas[nueva].celda.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
@@ -761,7 +771,9 @@ const Editor = (() => {
   // ------------------------------------------------------------------ pantalla
 
   async function abrir({ id, tipo }) {
-    const guardados0 = id && Almacen.existe(id) ? Almacen.cargar(id) : {};
+    let guardados0 = id && Almacen.existe(id) ? Almacen.cargar(id) : {};
+    // 8.39 (Coro): historias de antes de separar los antecedentes quirúrgicos
+    if (INSTITUCION.clave === 'coro' && 'ANT_PERSONALES' in guardados0 && !('ANT_QUIRURGICOS' in guardados0)) guardados0 = await Nucleo.alAbrir(guardados0);
     const nuevaHistoria = !id;
     id = id || Almacen.nuevoId();
     const mod = tipo || guardados0.TIPO || 'APENDICITIS';
@@ -778,20 +790,21 @@ const Editor = (() => {
     actual = st;
 
     const pantalla = h('div.editor');
+    const formato = rotulo(mayus(modulo.nombre.split(' (')[0]));
     // cabecera
     st.nombreEl = h('div.ed-nombre');
     const cab = h('header.ed-cabecera',
       h('div.ed-barra',
         h('button.ed-atras', { type: 'button', 'aria-label': 'Volver', onclick: () => cerrar() }, icono('atras')),
-        h('div.ed-titulos', st.nombreEl, h('div.ed-modulo', mayus(modulo.herramienta ? 'Herramienta · se calcula sola' : esEval ? 'Formato UNEFM · 1 hoja horizontal (8 personas)' : esDir ? 'Formato en blanco · listo para imprimir' : (nuevaHistoria ? 'Nueva historia · ' : '') + modulo.nombre))),
-        modulo.herramienta || esDir ? null : boton('Guardar', 'guardar', 'cian chico', () => aviso(guardar() ? 'Historia guardada' : 'No hay datos para guardar todavía'))),
+        h('div.ed-titulos', h('div.ed-formato', formato), st.nombreEl, h('div.ed-modulo', mayus(modulo.herramienta ? 'Herramienta · se calcula sola' : esEval ? 'Formato UNEFM · 1 hoja horizontal (8 personas)' : esDir ? 'Formato en blanco · listo para imprimir' : (nuevaHistoria ? 'Nueva historia · ' : '') + modulo.nombre))),
+        modulo.herramienta || esDir ? null : boton('Guardar', 'guardar', 'cian chico', () => { const ok = guardar(); if (ok) Temas.sello(pantalla.querySelector('.ed-cuerpo')); aviso(ok ? 'Historia guardada' : 'No hay datos para guardar todavía'); })),
       h('div.ed-avance', h('div.ed-pista', st.barra = h('div.ed-relleno')), st.avanceTexto = h('div.ed-avance-texto')),
       st.tira = h('nav.ed-pestanas'));
     pantalla.append(cab);
     const pestanaDe = lista.map((s) => pestanaPara(st, s.titulo, s.pestana, s.hoja));
     st.pestanas.forEach((p, i) => {
       p.contador = h('span.contador');
-      p.celda = h('button.pestana', { type: 'button', onclick: () => mostrarPestana(i) }, h('span', p.nombre), p.contador);
+      p.celda = h('button.pestana', { type: 'button', 'aria-label': p.nombre, onclick: () => mostrarPestana(i) }, h('b.p-num', String(i + 1)), h('span', rotulo(p.nombre)), p.contador);
       st.tira.append(p.celda);
     });
     st.scroll = h('main.ed-cuerpo');
@@ -818,7 +831,7 @@ const Editor = (() => {
       boton('Compartir', 'compartir', 'cian', async () => { const b = await generarDocx(); if (b) compartirArchivo(b, nombreDocx()); }),
       boton('Descargar', 'descargar', 'blanco', async () => { const b = await generarDocx(); if (b) { descargar(b, nombreDocx()); if (!enAppWindows && !esIOS) aviso('Descargado: ' + nombreDocx(), true); } })));
 
-    App.mostrarEditor(pantalla);
+    App.mostrarEditor(pantalla, mod);
     st.valoresIniciales = JSON.stringify(getterValores());
     aplicarDependencias();
     await refrescarDinamicas(null);

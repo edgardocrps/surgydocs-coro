@@ -14,7 +14,8 @@ function h(sel, props, ...hijos) {
     else if (k in e && k !== 'list' && typeof v !== 'string') e[k] = v;
     else e.setAttribute(k, v === true ? '' : v);
   }
-  for (const c of hijos.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  const esRotulo = clases.some((c) => Temas.ROTULOS.has(c));   // 8.39: los rótulos se escriben según el tema
+  for (const c of hijos.flat()) if (c != null && c !== false) e.append(c instanceof Node ? c : document.createTextNode(esRotulo ? rotulo(c) : String(c)));
   return e;
 }
 
@@ -26,7 +27,7 @@ function icono(nombre, clase = '') {
 
 /** Botón con ícono, como botonIcono() de Android. */
 function boton(texto, ico, estilo = 'cian', alTocar) {
-  return h('button.boton.' + estilo, { type: 'button', onclick: alTocar }, ico ? icono(ico) : null, h('span', texto));
+  return h('button.boton.' + estilo, { type: 'button', onclick: alTocar }, ico ? icono(ico) : null, h('span', rotulo(texto)));
 }
 
 function insignia(texto, clase = '') { return h('div.insignia' + (clase ? '.' + clase : ''), texto); }
@@ -45,7 +46,7 @@ function aviso(texto, largo = false) {
 /** Hoja inferior (como las de Android). Devuelve { caja, cerrar }. */
 function hojaInferior(titulo, sub) {
   const fondo = h('div.velo');
-  const caja = h('div.hoja', h('div.asa'), h('div.hoja-titulo', mayus(titulo)), sub ? h('div.hoja-sub', sub) : null);
+  const caja = h('div.hoja', h('div.asa'), h('div.hoja-titulo', rotulo(mayus(titulo))), sub ? h('div.hoja-sub', sub) : null);
   const cerrar = () => { fondo.classList.remove('abierta'); setTimeout(() => fondo.remove(), 200); document.removeEventListener('keydown', esc); };
   const esc = (e) => { if (e.key === 'Escape') cerrar(); };
   fondo.addEventListener('click', (e) => { if (e.target === fondo) cerrar(); });

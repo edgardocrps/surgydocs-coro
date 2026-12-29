@@ -35,6 +35,7 @@ const Nucleo = (() => {
     documento: (mod, datos, plantilla) => llamar('documento', mod, JSON.stringify(datos), plantilla),
     salida: (mod, datos, plantilla, fotos) => llamar('salida', mod, JSON.stringify(datos), plantilla, JSON.stringify(fotos || {})),
     traspaso: (d, tipo, cirujano) => json('traspaso', JSON.stringify(d), tipo, cirujano || ''),
+    alAbrir: (v) => json('alAbrir', JSON.stringify(v)),
     alCrear: (tipo, v, docs) => json('alCrear', tipo, JSON.stringify(v), JSON.stringify(docs.map((d) => JSON.stringify(d)))),
     dxMasReciente: (docs, tipo) => json('dxMasReciente', JSON.stringify(docs.map((d) => JSON.stringify(d))), tipo),
     loteDatos: (d, defecto) => json('loteDatos', JSON.stringify(d), JSON.stringify(defecto || {})),

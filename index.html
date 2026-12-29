@@ -20,14 +20,15 @@
       var t = 'CLARO'; try { t = localStorage.getItem('surgydocs_tema') || 'CLARO'; } catch (e) {}
       var oscuro = t === 'OSCURO' || (t === 'AUTO' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.setAttribute('data-tema', t === 'OSCURO' ? 'oscuro' : t === 'AUTO' ? 'auto' : 'claro');
-      /* 8.24: diseño (CLASICO, SUAVE o CALIDO) */
+      /* 8.39: tema (CLASICO, SUAVE, CALIDO, VIVO o VERDE) */
       var d = 'CLASICO'; try { d = localStorage.getItem('surgydocs_diseno') || 'CLASICO'; } catch (e) {}
       document.documentElement.setAttribute('data-diseno', d.toLowerCase());
-      var cab = d === 'SUAVE' ? (oscuro ? '#141715' : '#E9ECEA') : d === 'CALIDO' ? (oscuro ? '#1A140D' : '#FBF3E6') : '#15233B';
+      var cab = d === 'SUAVE' ? (oscuro ? '#141715' : '#E9ECEA') : d === 'CALIDO' ? (oscuro ? '#1A140D' : '#FBF3E6') : d === 'VIVO' ? (oscuro ? '#0F161A' : '#F4F7F7') : d === 'VERDE' ? (oscuro ? '#000000' : '#6BB99A') : '#15233B';
       var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', cab);
     })();
   </script>
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="temas.css">
 </head>
 <body>
   <!-- 7.1: bienvenida (nombre, reseña y autor) mientras carga la app -->
@@ -49,6 +50,7 @@
   <script src="js/logica.js"></script>
   <script src="js/almacen.js"></script>
   <script src="js/nucleo.js"></script>
+  <script src="js/temas.js"></script>
   <script src="js/ui.js"></script>
   <script src="js/copia.js"></script>
   <script src="js/nube.js"></script>
@@ -56,6 +58,7 @@
   <script src="js/editor.js"></script>
   <script src="js/app.js"></script>
   <script>
+    Temas.portada();
     App.iniciar().catch((e) => {
       const s = document.getElementById('arranque-estado');
       if (s) s.textContent = 'NO SE PUDO INICIAR: ' + (e && e.message ? e.message : e) +

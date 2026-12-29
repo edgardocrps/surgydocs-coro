@@ -8,9 +8,9 @@ const VistaPrevia = (() => {
     const capa = h('div.vista-previa',
       h('header.vp-cabecera',
         h('button.ed-atras', { type: 'button', 'aria-label': 'Cerrar', onclick: cerrar }, icono('cerrar')),
-        h('div.vp-titulo', 'VISTA PREVIA', h('small', hoja > 1 ? `HOJA ${hoja}` : 'DOCUMENTO COMPLETO')),
+        h('div.vp-titulo', rotulo('VISTA PREVIA'), h('small', rotulo(hoja > 1 ? `HOJA ${hoja}` : 'DOCUMENTO COMPLETO'))),
         boton('Compartir', 'compartir', 'cian chico', () => compartirArchivo(blob, nombre))),
-      avisoTexto ? h('div.vp-aviso', avisoTexto) : null,
+      avisoTexto ? h('div.vp-aviso', rotulo(avisoTexto)) : null,
       marco);
     document.body.append(capa);
     document.addEventListener('keydown', esc);
