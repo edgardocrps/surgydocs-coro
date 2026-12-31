@@ -59,6 +59,11 @@ const Editor = (() => {
   function etiqueta(t) { return h('div.etiqueta', mayus(t)); }
 
   function chips(c, valor) {
+    // 8.40.1: una historia guardada con "ARTERIOPATÍA…" (ya no está en la lista de SurgyDocs C) conserva su diagnóstico como un botón más
+    if (c.clave === 'DX_SEL') {
+      const viejas = (valor || '').split('|').map((x) => x.trim()).filter((x) => x.startsWith('ARTERIOPATÍA PERIFÉRICA') && !c.opciones.includes(x));
+      if (viejas.length) c = { ...c, opciones: [...c.opciones, ...viejas] };
+    }
     const unico = !c.multi;
     const sel = [];
     const caja = h('div.chips', { style: { gridTemplateColumns: `repeat(${c.columnas || 2}, minmax(0, 1fr))` } });
