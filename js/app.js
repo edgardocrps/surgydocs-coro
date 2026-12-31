@@ -485,12 +485,16 @@ const App = (() => {
     const partes = [];
     if (cp.cedula.trim()) partes.push('C.I. ' + cedulaBonita(cp.cedula));
     if (cp.edad.trim()) partes.push(`${cp.edad} AÑOS`);
-    partes.push(`${cp.docs.length} ${cp.docs.length === 1 ? 'DOCUMENTO' : 'DOCUMENTOS'}`);
+    partes.push(`${cp.docs.length} ${cp.docs.length === 1 ? 'DOCUMENTO' : 'DOCUMENTOS'}`, mayus(Fecha.haceCuanto(cp.ultima)));
+    // 8.41: un renglón con su punto por cada tipo de documento (hasta 6; si hay más, "y 3 más")
+    const otros = { APENDICITIS: 'APENDICITIS AGUDA', EVOLUCION: 'EVOLUCIÓN MÉDICA', CONSENTIMIENTO: 'CONSENTIMIENTO INFORMADO' };
+    const nombres = cp.tipos.map((t) => (Carpetas.TIPOS_HISTORIA.includes(t) ? rotulo('HISTORIA CLÍNICA') + ' - ' : '') + rotulo(otros[t] || info(t).corto));
+    const lista = nombres.length > 6 ? [...nombres.slice(0, 5), rotulo(`Y ${nombres.length - 5} MÁS`)] : nombres;
     const el = h('div.fila-tarjeta.cf' + (Math.max(0, HISTORIAS().findIndex((m) => cp.tipos.includes(m.id))) % 6),
       h('button.fila-principal', { type: 'button', 'aria-label': 'Carpeta de ' + cp.nombre, onclick: () => { carpetaAbierta = cp.clave; mostrar(1); } },
         insignia(iniciales(cp.nombre), 'marino'),
         h('div.textos', h('div.t1', cp.nombre), h('div.t2', partes.join('  ·  ')),
-          h('div.t3', cp.tipos.map((t) => info(t).corto).join(' · ') + '  ·  ' + mayus(Fecha.haceCuanto(cp.ultima))))),
+          h('ul.t3.docs', lista.map((t) => h('li', t))))),
       h('button.menu', { type: 'button', 'aria-label': 'Opciones', onclick: () => opcionesCarpeta(cp) }, icono('menu')));
     return el;
   }

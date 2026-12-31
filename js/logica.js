@@ -1,6 +1,6 @@
 // 7.0: lógica de las pantallas (igual que Android): fechas, perfil, carpetas del paciente y agenda.
 
-const VERSION = '8.40.1';
+const VERSION = '8.41.0';
 
 // ------------------------------------------------------------------ fechas
 const Fecha = (() => {
@@ -88,7 +88,7 @@ function nombreArchivo(t) { return (t || '').trim().replace(/[^A-Za-z0-9ÁÉÍÓ
  */
 const NombreArchivo = (() => {
   const ETIQUETAS = {
-    APENDICITIS: 'HC', COLICO_RENAL: 'HC', BILIAR: 'HC', POLITRAUMA: 'HC', OBSTRUCCION: 'HC', VASCULAR: 'HC', PARED: 'HC', INFECCIONES: 'HC', COLOPROCT: 'HC', MAMA: 'HC',
+    APENDICITIS: 'HC', COLICO_RENAL: 'HC', BILIAR: 'HC', POLITRAUMA: 'HC', OBSTRUCCION: 'HC', VASCULAR: 'HC', PARED: 'HC', INFECCIONES: 'HC', COLOPROCT: 'HC', MAMA: 'HC', QUEMADURA: 'HC',
     NOTA: 'NOTA OPERATORIA', EVOLUCION: 'EVOLUCIÓN Y ÓRDENES', EGRESO: 'EGRESO', RECIPE: 'RÉCIPE',
     RESP_IC: 'RESPUESTA IC', NOTA_CG: 'NOTA CG', RECEPCION: 'NOTA DE RECEPCIÓN', MATERIALES: 'LISTA DE MATERIALES', INFORME: 'INFORME MÉDICO',
     REFERENCIA: 'INFORME DE ESTUDIO', SOLICITUDES: 'SOLICITUDES', CONSENTIMIENTO: 'CONSENTIMIENTO',
@@ -105,7 +105,7 @@ const NombreArchivo = (() => {
     const dx = () => corto(d('DX_CORTO')) || corto(d('DX_PRINCIPAL')) || corto(d('DX_SEL')) || corto(d('DX_L'));
     let r;
     switch (tipo) {
-      case 'APENDICITIS': case 'COLICO_RENAL': case 'BILIAR': case 'POLITRAUMA': case 'OBSTRUCCION': case 'VASCULAR': case 'PARED': case 'INFECCIONES': case 'COLOPROCT': case 'MAMA': r = dx() || limpio(nombreModulo); break;
+      case 'APENDICITIS': case 'COLICO_RENAL': case 'BILIAR': case 'POLITRAUMA': case 'OBSTRUCCION': case 'VASCULAR': case 'PARED': case 'INFECCIONES': case 'COLOPROCT': case 'MAMA': case 'QUEMADURA': r = dx() || limpio(nombreModulo); break;
       case 'NOTA': r = corto(d('INTERV_REALIZADA')) || corto(d('INTERV_INDICADA')); break;
       case 'PROCEDIMIENTO': r = corto(d('proc')); break;
       case 'MATERIALES': r = corto(d('mat_cirugia')); break;
@@ -206,12 +206,13 @@ const INFO = {
   APENDICITIS: ['mod_apendice', 'APENDICITIS', 'Abdomen agudo inflamatorio', '7 hojas: Parte I, II y III, resumen, nota, órdenes y solicitud de intervención'],
   MAMA: ['mod_mama', 'PATOLOGÍA MAMARIA', 'Masa, cáncer, mastitis, absceso mamario', '7 hojas: Parte I, II y III (con mamas debajo del tórax), resumen, nota, órdenes y solicitud de intervención'],
   COLICO_RENAL: ['mod_rinon', 'CÓLICO RENAL', 'Cólico renoureteral derecho o izquierdo', '6 hojas: Parte I, II y III, resumen, nota y órdenes'],
-  BILIAR: ['mod_biliar', 'BILIAR', 'Colecistitis, colangitis, pancreatitis', '10 hojas: las 6 clínicas, solicitud de intervención, hemoderivados e interconsulta (2 hojas)'],
-  POLITRAUMA: ['mod_ambulancia', 'POLITRAUMA', 'Trauma abdominal abierto o cerrado', '6 hojas; con intervención agrega la solicitud y los hemoderivados indicados'],
-  OBSTRUCCION: ['mod_intestino', 'OBSTRUCCIÓN', 'Abdomen agudo obstructivo', '12 hojas: las 6 clínicas, solicitud, CG, PFC, interconsulta (2 hojas) y consentimiento'],
-  VASCULAR: ['mod_pie', 'PIE DIABÉTICO', 'Isquemia, úlceras, gangrena, Wagner', '11 hojas: las 6 clínicas, solicitud, CG, interconsulta (2 hojas) y consentimiento'],
-  INFECCIONES: ['mod_infeccion', 'INFECCIONES', 'Piel, partes blandas, cuello, absceso odontógeno', '7 hojas: Parte I, II y III (boca, cuello y región afectada), resumen, nota, órdenes con doble antibiótico y solicitud de intervención'],
+  BILIAR: ['mod_biliar', 'PATOLOGÍA BILIAR', 'Colecistitis, colangitis, pancreatitis', '10 hojas: las 6 clínicas, solicitud de intervención, hemoderivados e interconsulta (2 hojas)'],
+  POLITRAUMA: ['mod_ambulancia', 'POLITRAUMATIZADO', 'Trauma abdominal abierto o cerrado', '6 hojas; con intervención agrega la solicitud y los hemoderivados indicados'],
+  OBSTRUCCION: ['mod_intestino', 'OBSTRUCCIÓN INTESTINAL', 'Abdomen agudo obstructivo', '12 hojas: las 6 clínicas, solicitud, CG, PFC, interconsulta (2 hojas) y consentimiento'],
+  VASCULAR: ['mod_pie', 'PIE DIABÉTICO / VASCULAR', 'Isquemia, úlceras, gangrena, Wagner', '11 hojas: las 6 clínicas, solicitud, CG, interconsulta (2 hojas) y consentimiento'],
+  INFECCIONES: ['mod_infeccion', 'PATOLOGÍA INFECCIOSA', 'Piel, partes blandas, cuello, absceso odontógeno', '7 hojas: Parte I, II y III (boca, cuello y región afectada), resumen, nota, órdenes con doble antibiótico y solicitud de intervención'],
   COLOPROCT: ['mod_recto', 'PATOLOGÍA ANAL', 'Hemorroides trombosadas, absceso perianal y glúteo', '7 hojas: Parte I, II y III (región anal o glútea), resumen, nota, órdenes con doble antibiótico y solicitud de intervención'],
+  QUEMADURA: ['mod_quemadura', 'QUEMADURAS', 'Regla de los 9: suma el porcentaje y arma el diagnóstico', '7 hojas: Parte I, II y III, resumen, nota, órdenes y solicitud de intervención'],
   PARED: ['mod_hernia', 'PARED ABDOMINAL', 'Inguinal, crural, umbilical, eventración', '7 hojas: Parte I, II y III, resumen, nota, órdenes y solicitud de intervención'],
   NOTA: ['mod_nota', 'NOTA OPERATORIA', 'Equipo, hallazgos, técnica y diagnóstico', '1 hoja: datos, equipo quirúrgico, anestesia, intervención indicada y realizada, hallazgos, técnica y diagnóstico postoperatorio'],
   RECIPE: ['mod_recipe', 'RÉCIPE', 'Récipe e indicaciones; cita y reposo opcionales', '1 o 2 hojas horizontales: RP e indicaciones; opcional cita y reposo médico'],
@@ -276,7 +277,7 @@ const Carpetas = (() => {
   const esEvaluacion = (t) => EVALUACIONES.includes(t);
   const esDirecto = (t) => EVALUACIONES.includes(t) || IMPRIMIBLES_DIRECTO.includes(t);
   const ELECTIVOS = CORO ? [] : ['ELECTIVO', 'ELECTIVO_URO', 'ELECTIVO_ORL'];
-  const HC = ['APENDICITIS', 'COLICO_RENAL', 'BILIAR', 'POLITRAUMA', 'OBSTRUCCION', 'VASCULAR', 'PARED', 'INFECCIONES', 'COLOPROCT', 'MAMA', 'ELECTIVO', 'ELECTIVO_URO', 'ELECTIVO_ORL'];
+  const HC = ['APENDICITIS', 'COLICO_RENAL', 'BILIAR', 'POLITRAUMA', 'OBSTRUCCION', 'VASCULAR', 'PARED', 'INFECCIONES', 'COLOPROCT', 'MAMA', 'QUEMADURA', 'ELECTIVO', 'ELECTIVO_URO', 'ELECTIVO_ORL'];
 
   const claveNombre = (n) => sinTildes(mayus(n || '')).replace('(COPIA)', '').replace(/[^A-Z0-9Ñ ]/g, ' ').replace(/\s+/g, ' ').trim();
   const sinNombre = (r) => !r.nombre.trim() || r.nombre === '(SIN NOMBRE)';

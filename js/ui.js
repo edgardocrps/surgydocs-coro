@@ -202,7 +202,7 @@ function ajustarTextos(raiz) {
     const ancho = e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     if (ancho <= 0) continue;
     let t = parseFloat(cs.fontSize);
-    const palabras = (e.textContent || '').split(/\s+/).filter(Boolean);
+    const palabras = (cs.textTransform === 'uppercase' ? mayus(e.textContent) : e.textContent || '').split(/\s+/).filter(Boolean);
     const cabe = () => { medidor.font = `${cs.fontWeight} ${t}px ${cs.fontFamily}`; return palabras.every((p) => medidor.measureText(p).width <= ancho); };
     while (!cabe() && t > 8) t -= 0.5;
     const clave = e.dataset.grupo || e.closest('.chips') || e;

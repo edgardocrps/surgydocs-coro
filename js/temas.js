@@ -21,7 +21,7 @@ const Temas = (() => {
   const SIGLAS = new Set('AA AAST AB ABC ACV AI AIR AIT AMB AP API AST ASA ATLS AVPU BH BUN CAE CD CDC CI CK CKD CMH CP CPRE CR CT CV DB DH DIU DM DPC DS DVP EAP ECG ECO EEF EHS EKG EO EPOC ETS EU EV EVA FAB FAST FC FFA FFE FGSI FIB FID FII FR FUR GAS GEB GET GGT HB HBPM HC HCM HCT HD HDA HDI HGB HH HI HIV HNF HTA HTO HTP IAM IC ID II III IIIA IIIB IIIC IM IMC INR IPA IRC ISS ISSS ITB ITU IV IVA IVB IVC IVD IX KCL KTTP LCDA LDH LINF LQ LT MAF MB MELD MII MID MOSM MPPS MSD MSI NG NH NP NPT NPO NR OCE OD OI OMS ORL PA PAD PAF PAM PAS PCR PDF PFC PIC PLT PO PRS PSA PT PTH PTT PTS PVC RCP RCRI RDW RHA RPM RTS RTU RV RX SAT SC SDRA SIRS SNC SNG SOFA SOS SV TA TAC TBC TCE TDAP TEP TEV TGO TGP TP TPT TR TSH TT TVP UCI UNEFM USG UUI VAC VCM VDRL VI VIH VII VIII VO VPH VPP VSG WBC WPS XI XII ADA UCIN CPK HDL LDL RM AINES'.split(' '));
   SIGLAS.add(INSTITUCION.hospitalTitulo.split(' ').pop());   // la sigla de cada institución sale de config.js
   const UNIDADES = { MMHG: 'mmHg', MG: 'mg', ML: 'mL', DL: 'dL', KG: 'kg', KCAL: 'kcal', MEQ: 'mEq', SATO: 'SatO', LPM: 'lpm', RPM: 'rpm', UI: 'UI', CMH: 'cmH', USB: 'USB', ONEDRIVE: 'OneDrive' };
-  const PROPIOS = new Set('CAPRINI WELLS GLASGOW GOOGLE DRIVE WORD WINDOWS APACHE MURPHY MCBURNEY ROVSING BLUMBERG KEHR WAGNER ALVARADO CHILD PUGH FORREST TOKIO ROCKALL BLATCHFORD RANSON ATLANTA BALTHAZAR HINCHEY BOEY CLAVIEN DINDO GUSTILO ANDERSON FOURNIER PARKLAND LAPLACE GRAM RINGER FOLEY LEVIN PENROSE JACKSON PRATT LICHTENSTEIN BASSINI SHOULDICE RUTKOW ROMBERG BABINSKI CORO GOLDMAN LEE MIRIZZI CHARCOT REYNOLDS DOUGLAS GIORDANO NYHUS LUND'.split(' '));
+  const PROPIOS = new Set('CAPRINI WELLS GLASGOW GOOGLE DRIVE WORD WINDOWS APACHE MURPHY MCBURNEY ROVSING BLUMBERG KEHR WAGNER ALVARADO CHILD PUGH FORREST TOKIO ROCKALL BLATCHFORD RANSON ATLANTA BALTHAZAR HINCHEY BOEY CLAVIEN DINDO GUSTILO ANDERSON FOURNIER PARKLAND LAPLACE GRAM RINGER FOLEY LEVIN PENROSE JACKSON PRATT LICHTENSTEIN BASSINI SHOULDICE RUTKOW ROMBERG BABINSKI CORO BENAIM WALLACE GOLDMAN LEE MIRIZZI CHARCOT REYNOLDS DOUGLAS GIORDANO NYHUS LUND'.split(' '));
   const esLetra = (c) => c.toLowerCase() !== c.toUpperCase();
   const esMinuscula = (c) => esLetra(c) && c === c.toLowerCase();
 
@@ -37,7 +37,7 @@ const Temas = (() => {
     const cerrar = (fin) => {
       if (!p) return;
       if (mixto && p.length < 7) s += p;
-      else if (p.length === 1) s += 'AEOUY'.includes(p) && !fin ? p.toLowerCase() : p;
+      else if (p.length === 1) s += 'AEOUY'.includes(p) && !fin && !s.endsWith('-') ? p.toLowerCase() : p;
       else if (UNIDADES[p]) s += UNIDADES[p];
       else if (SIGLAS.has(p) || [...p].some(esMinuscula)) s += p;
       else if (PROPIOS.has(p)) s += p[0] + p.slice(1).toLowerCase();
@@ -210,7 +210,7 @@ const Temas = (() => {
         h('span.bl-t.ajustar', { 'data-grupo': 'mosaico' + (cortos ? 1 : 2) }, nombre(f)), icono(f.icono)), f)));
     }
     if (t === 'VERDE') return redondos(l);
-    if (t === 'VIVO' || t === 'CRISTAL') return h('div.regs', l.map((f) => poner(h('button.reg', { type: 'button', onclick: f.tocar }, h(`span.cua.cv${f.puesto % 6}`, icono(f.icono)), flecha(), h('b', nombre(f))), f)));
+    if (t === 'VIVO' || t === 'CRISTAL') return h('div.regs', l.map((f) => poner(h('button.reg', { type: 'button', onclick: f.tocar }, h(`span.cua.cv${f.puesto % 6}`, icono(f.icono)), h('b.ajustar', { 'data-grupo': 'regs' }, nombre(f))), f)));
     return h('div.panel', l.map((f) => poner(h('button.celda', { type: 'button', onclick: f.tocar }, icono(f.icono), h('span.crece.ajustar', { 'data-grupo': 'panel' }, nombre(f))), f)));
   }
 
@@ -231,8 +231,9 @@ const Temas = (() => {
     return el;
   }
 
-  /** Fila de pastillas (Vivo: grupos de formatos). */
-  const pastillas = (l, elegida, alElegir) => h('div.filtros', l.map((t, i) => h('button.filtro' + (i === elegida ? '.activo' : ''), { type: 'button', onclick: () => alElegir(i) }, t)));
+  /** Fila de pastillas (Vivo y Cristal: grupos de formatos, con su dibujo y en mayúsculas). */
+  const DIBUJOS = { Historias: 'mod_notacg', 'Hospitalización': 'mod_evolucion', Documentos: 'mod_informe', Formatos: 'mod_curvas', Herramientas: 'mod_npt', Electivos: 'mod_electivo' };
+  const pastillas = (l, elegida, alElegir) => h('div.filtros.grupos', l.map((t, i) => h('button.filtro' + (i === elegida ? '.activo' : ''), { type: 'button', onclick: () => alElegir(i) }, icono(DIBUJOS[t] || 'formatos'), h('span', t))));
 
   // ------------------------------------------------------------------ movimientos
 

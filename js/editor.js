@@ -625,6 +625,8 @@ const Editor = (() => {
     st.pestanas[st.actual].desplazamiento = st.scroll.scrollTop;
     st.actual = nueva;
     for (const s of st.secciones) s.tarjeta.hidden = !!s.oculta || s.pestana !== nueva;
+    // un texto que cambió con su pestaña oculta mide 0: se ajusta al volver a verlo
+    for (const s of st.secciones) if (!s.tarjeta.hidden) s.tarjeta.querySelectorAll('textarea').forEach((t) => { if (t.offsetParent) autoAlto(t); });
     st.pestanas.forEach((p, k) => { p.pie.hidden = k !== nueva; p.celda.classList.toggle('activa', k === nueva); });
     st.botonVista.querySelector('.fl-texto').textContent = Temas.actual() === 'CLASICO' ? `VISTA PREVIA · HOJA ${st.pestanas[nueva].hoja}` : `Ver hoja ${st.pestanas[nueva].hoja}`;
     st.scroll.scrollTop = st.pestanas[nueva].desplazamiento;
