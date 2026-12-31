@@ -113,7 +113,7 @@ const App = (() => {
       confirmarCuenta(r.correo, r.token);
     } }, h('span', 'Continuar con Google Drive'));
     capaLogin = h('div.login',
-      diseno() === 'VIVO' ? Temas.organo() : diseno() === 'VERDE' ? Temas.petalo() : h('div.logo.grande', h('img', { src: 'iconos/logo.svg', alt: '' })),
+      ['VIVO', 'CRISTAL'].includes(diseno()) ? Temas.organo() : diseno() === 'VERDE' ? Temas.petalo() : h('div.logo.grande', h('img', { src: diseno() === 'CLASICO' ? 'iconos/logo.svg' : 'iconos/logo-' + diseno().toLowerCase() + '.svg', alt: '' })),
       h('div.arranque-t', INSTITUCION.nombreApp),
       h('p.login-texto', 'Use la app de forma normal, con sus pacientes solo en este equipo, o conéctela con su cuenta de Google Drive para ver los mismos pacientes en cualquier equipo.'),
       continuar, h('div.login-sep'), boton, error);
@@ -247,14 +247,14 @@ const App = (() => {
     const p = { todas, carpetas: Carpetas.agrupar(todas), ingresos: todas.filter((r) => r.fecha.trim() === hoyTxt).length, ultima: todas[0],
       firma: Preferencias.firma(), hoy: Agenda.delDia(Fecha.hoy()), manana: Agenda.delDia(Fecha.manana()) };
     const c = cuerpo();
-    ({ SUAVE: inicioSuave, CALIDO: inicioCalido, VIVO: inicioVivo, VERDE: inicioVerde }[diseno()] || inicioClasico)(c, p);
+    ({ SUAVE: inicioSuave, CALIDO: inicioCalido, VIVO: inicioVivo, VERDE: inicioVerde, CRISTAL: inicioVivo }[diseno()] || inicioClasico)(c, p);
     finInicio(c, p);
     pantalla.append(c);
   }
 
   function inicioClasico(c, p) {
     pantalla.append(h('header.cabecera.monitor',
-      h('div.cab-fila', h('div.crece', h('div.cab-titulo.chico', INSTITUCION.nombreApp), h('div.cab-sub', p.firma ? `${p.firma} · CIRUGÍA GENERAL` : 'CIRUGÍA GENERAL')), h('div.logo', h('img', { src: 'iconos/logo.svg', alt: '' }))),
+      h('div.cab-fila', h('div.crece', h('div.cab-titulo.chico', INSTITUCION.nombreApp), h('div.cab-sub', p.firma ? `${p.firma} · CIRUGÍA GENERAL` : 'CIRUGÍA GENERAL')), h('div.logo', h('img', { src: diseno() === 'CLASICO' ? 'iconos/logo.svg' : 'iconos/logo-' + diseno().toLowerCase() + '.svg', alt: '' }))),
       Temas.ecg(),
       h('div.datos', dato('Hoy', Fecha.corto(new Date())), dato('Ingresos hoy', String(p.ingresos)), dato('Pacientes', String(p.carpetas.length)))));
     avisosInicio(c, p);
@@ -921,10 +921,10 @@ const App = (() => {
     document.documentElement.setAttribute('data-diseno', d.toLowerCase());
     const oscuro = t === 'OSCURO' || (t === 'AUTO' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
     const m = document.querySelector('meta[name="theme-color"]');
-    if (m) m.setAttribute('content', d === 'SUAVE' ? (oscuro ? '#141715' : '#E9ECEA') : d === 'CALIDO' ? (oscuro ? '#1A140D' : '#FBF3E6') : d === 'VIVO' ? (oscuro ? '#0F161A' : '#F4F7F7') : d === 'VERDE' ? (oscuro ? '#000000' : '#6BB99A') : '#15233B');
+    if (m) m.setAttribute('content', d === 'SUAVE' ? (oscuro ? '#141715' : '#E9ECEA') : d === 'CALIDO' ? (oscuro ? '#1A140D' : '#FBF3E6') : d === 'VIVO' ? (oscuro ? '#0F161A' : '#F4F7F7') : d === 'VERDE' ? (oscuro ? '#000000' : '#6BB99A') : d === 'CRISTAL' ? (oscuro ? '#0C1226' : '#DCE8FB') : '#15233B');
   }
 
-  /** 8.24 / 8.39: tema de la app (Ajustes > Diseño): CLASICO (por defecto), SUAVE, CALIDO, VIVO o VERDE. */
+  /** 8.24 / 8.39: tema de la app (Ajustes > Diseño): CLASICO (por defecto), SUAVE, CALIDO, VIVO, VERDE o CRISTAL. */
   function diseno() { return Temas.actual(); }
   function clasico() { return diseno() === 'CLASICO'; }
 

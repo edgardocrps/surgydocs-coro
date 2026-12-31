@@ -1,14 +1,15 @@
-// 8.39: cinco temas con identidad propia (Ajustes > Diseño), igual que en Android (Temas.kt y TemasInicio.kt).
+// 8.39 / 8.40: seis temas con identidad propia (Ajustes > Diseño), igual que en Android (Temas.kt y TemasInicio.kt).
 //   CLASICO  monitor de quirófano: trazo de ECG, panel de casillas con líneas finas, pestañas rectas.
 //   SUAVE    archivador: carpetas con ceja que se abren, hojas de papel, títulos con serifa.
 //   CALIDO   mosaico: bloques de color que rebotan; el color del bloque llena la pantalla al abrirlo.
 //   VIVO     portada con órgano en relieve, tarjetas que se expanden hasta ser la historia, menú en píldora.
 //   VERDE    tinta negra sobre verde: los días en puntos, barra de punta inclinada y formatos en círculos encimados que se reparten.
+//   CRISTAL  vidrio líquido: la distribución de Vivo con superficies translúcidas sobre un fondo de luces.
 // Solo cambian la pantalla: lo que se escribe, se guarda y se imprime no pasa por aquí.
 
 const Temas = (() => {
   const LISTA = [['CLASICO', 'Clásico', 'Monitor de quirófano'], ['SUAVE', 'Suave', 'Archivador de carpetas'],
-    ['CALIDO', 'Cálido', 'Mosaico de colores'], ['VIVO', 'Vivo', 'Tarjetas que se expanden'], ['VERDE', 'Verde', 'Puntos y círculos']];
+    ['CALIDO', 'Cálido', 'Mosaico de colores'], ['VIVO', 'Vivo', 'Tarjetas que se expanden'], ['VERDE', 'Verde', 'Puntos y círculos'], ['CRISTAL', 'Cristal', 'Vidrio líquido (Liquid Glass)']];
   function actual() {
     let d = null; try { d = localStorage.getItem('surgydocs_diseno'); } catch (_) {}
     return LISTA.some((t) => t[0] === d) ? d : 'CLASICO';
@@ -209,7 +210,7 @@ const Temas = (() => {
         h('span.bl-t.ajustar', { 'data-grupo': 'mosaico' + (cortos ? 1 : 2) }, nombre(f)), icono(f.icono)), f)));
     }
     if (t === 'VERDE') return redondos(l);
-    if (t === 'VIVO') return h('div.regs', l.map((f) => poner(h('button.reg', { type: 'button', onclick: f.tocar }, h(`span.cua.cv${f.puesto % 6}`, icono(f.icono)), flecha(), h('b', nombre(f))), f)));
+    if (t === 'VIVO' || t === 'CRISTAL') return h('div.regs', l.map((f) => poner(h('button.reg', { type: 'button', onclick: f.tocar }, h(`span.cua.cv${f.puesto % 6}`, icono(f.icono)), flecha(), h('b', nombre(f))), f)));
     return h('div.panel', l.map((f) => poner(h('button.celda', { type: 'button', onclick: f.tocar }, icono(f.icono), h('span.crece.ajustar', { 'data-grupo': 'panel' }, nombre(f))), f)));
   }
 
@@ -323,7 +324,7 @@ const Temas = (() => {
     return `<svg viewBox="0 0 100 130" aria-hidden="true">${s}</svg>`;
   }
 
-  /** Ajustes > Diseño: los cinco temas con su dibujo en miniatura. */
+  /** Ajustes > Diseño: los seis temas con su dibujo en miniatura. */
   function selector() {
     const mini = {
       CLASICO: '<i class="a"></i><i class="b"></i>' + '<i class="c"></i>'.repeat(6) + '<i class="n"></i>',
@@ -331,8 +332,9 @@ const Temas = (() => {
       CALIDO: '<i class="t"></i><i class="g"></i><i class="k cf0"></i><i class="k cf1"></i><i class="k cf2"></i><i class="k cf3"></i><i class="n"><b></b></i>',
       VIVO: '<i class="t"></i><i class="q"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="n"><b></b></i>',
       VERDE: miniVerde(),
+      CRISTAL: '<i class="t"></i><i class="q"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="r"></i><i class="n"><b></b></i>',
     };
-    return h('div.temas-rej', LISTA.map(([d, nombre, desc]) => h('button.tema-op' + (d === 'VERDE' ? '.quinto' : '') + (d === actual() ? '.activo' : ''), { type: 'button', 'aria-label': `Tema ${nombre}` + (d === actual() ? ', en uso' : ''), onclick: () => cambiar(d) },
+    return h('div.temas-rej', LISTA.map(([d, nombre, desc]) => h('button.tema-op' + (d === actual() ? '.activo' : ''), { type: 'button', 'aria-label': `Tema ${nombre}` + (d === actual() ? ', en uso' : ''), onclick: () => cambiar(d) },
       h('div.mini.mini-' + d.toLowerCase(), { html: mini[d] }), h('span.tema-tx', h('b', nombre + (d === actual() ? '  ✓' : '')), h('small', desc)))));
   }
 

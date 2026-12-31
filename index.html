@@ -20,10 +20,10 @@
       var t = 'CLARO'; try { t = localStorage.getItem('surgydocs_tema') || 'CLARO'; } catch (e) {}
       var oscuro = t === 'OSCURO' || (t === 'AUTO' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.setAttribute('data-tema', t === 'OSCURO' ? 'oscuro' : t === 'AUTO' ? 'auto' : 'claro');
-      /* 8.39: tema (CLASICO, SUAVE, CALIDO, VIVO o VERDE) */
+      /* 8.39: tema (CLASICO, SUAVE, CALIDO, VIVO, VERDE o CRISTAL) */
       var d = 'CLASICO'; try { d = localStorage.getItem('surgydocs_diseno') || 'CLASICO'; } catch (e) {}
       document.documentElement.setAttribute('data-diseno', d.toLowerCase());
-      var cab = d === 'SUAVE' ? (oscuro ? '#141715' : '#E9ECEA') : d === 'CALIDO' ? (oscuro ? '#1A140D' : '#FBF3E6') : d === 'VIVO' ? (oscuro ? '#0F161A' : '#F4F7F7') : d === 'VERDE' ? (oscuro ? '#000000' : '#6BB99A') : '#15233B';
+      var cab = d === 'SUAVE' ? (oscuro ? '#141715' : '#E9ECEA') : d === 'CALIDO' ? (oscuro ? '#1A140D' : '#FBF3E6') : d === 'VIVO' ? (oscuro ? '#0F161A' : '#F4F7F7') : d === 'VERDE' ? (oscuro ? '#000000' : '#6BB99A') : d === 'CRISTAL' ? (oscuro ? '#0C1226' : '#DCE8FB') : '#15233B';
       var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', cab);
     })();
   </script>
@@ -35,6 +35,10 @@
   <div class="arranque" id="arranque">
     <div class="arranque-centro">
       <div class="logo grande"><img src="iconos/logo.svg" alt=""></div>
+      <script>
+        /* 8.40: el ícono con los colores del tema, antes de que se vea */
+        (function () { var d = document.documentElement.getAttribute('data-diseno'); if (d && d !== 'clasico') document.querySelector('#arranque .logo img').src = 'iconos/logo-' + d + '.svg'; })();
+      </script>
       <div class="arranque-t">SurgyDocs C</div>
       <div class="arranque-sub">CIRUGÍA GENERAL</div>
       <p class="arranque-resena">Historias clínicas, notas operatorias, evoluciones y órdenes médicas, egresos, interconsultas,
