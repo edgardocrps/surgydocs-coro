@@ -47,6 +47,7 @@ const Editor = (() => {
     actual.sucio = true;
     aplicarDependencias();
     refrescarDinamicas(clave);
+    if (clave === 'ALERGIA_MED' && actual.revisarAlergias) actual.revisarAlergias();
     if (clave === 'her_tipo' && actual.mod === 'PARED') ordenesHernia();
     automaticos(clave);
     if (['NOM1', 'NOM2', 'APE1', 'APE2'].includes(clave)) actualizarCabecera();
@@ -358,7 +359,7 @@ const Editor = (() => {
       const frec = h('div.sugerencias');
       for (const n of ns.slice(0, 30)) frec.append(h('button.sugerencia', { type: 'button', onclick: async () => {
         const i = await Nucleo.vademecumBuscar(n, propios);
-        agregar(n, i ? i.presentacion : '', i ? i.indicacion : '', false);
+        agregar(n, i ? i.presentacion : '', i ? i.indicacion : '', false); pintarOpciones();
       } }, mayus(n)));
       caja.append(h('div.etiqueta-suave', 'FRECUENTES (TOQUE PARA AGREGAR)'), frec);
     });
@@ -378,12 +379,12 @@ const Editor = (() => {
         if (!r) return;
         if (!p.value.trim()) p.value = r.presentacion;
         if (!i.value.trim()) i.value = r.indicacion;
-        cambio(c.clave);
+        cambio(c.clave); pintarOpciones();
       };
       n.addEventListener('change', completar);
       n.addEventListener('blur', completar);
       f.el = h('div.med', h('div.med-arriba', num, n, h('button.quitar', { type: 'button', 'aria-label': 'Quitar medicamento', onclick: () => {
-        f.el.remove(); lista.splice(lista.indexOf(f), 1); numerar(); cambio(c.clave);
+        f.el.remove(); lista.splice(lista.indexOf(f), 1); numerar(); cambio(c.clave); pintarOpciones();
       } }, icono('cerrar'))), p, i);
       lista.push(f);
       filas.append(f.el);
@@ -402,11 +403,92 @@ const Editor = (() => {
         if ((x[0] || '').trim()) agregar(x[0].trim(), (x[1] || '').trim(), (x[2] || '').trim(), false);
       }
     };
-    caja.append(datalist, filas, boton('Agregar medicamento', 'mas', 'marino', () => agregar('', '', '', true)));
+    // 8.42: egresos predeterminados (un toque llena todo el récipe) y los propios del médico
+    const pre = h('div.egresos-pre'), opcionesPre = h('div.egresos-opciones'), alertaEl = h('div.alergia', { role: 'status' });
+    const dejados = new Set();   // avisos de alergia que el médico decidió dejar
+    let base = null, puesto = null;
+    const mios = () => { try { return JSON.parse(Almacen.pref('vademecum', 'egresos', '[]')).filter((x) => x && x.id && x.nombre && x.meds); } catch (_) { return []; } };
+    const guardarMios = (l) => Almacen.ponerPref('vademecum', { egresos: JSON.stringify(l) });
+    async function llenar(nombre, meds) {
+      const ya = leerM();
+      if (ya && ya !== puesto && ya !== meds && !await confirmar(`Se cambiarán los medicamentos que ya están por los de:\n\n${nombre}`, 'Cambiar')) return;
+      poner(meds); puesto = leerM(); cambio(c.clave); actualizarAvance(); await pintarOpciones();
+      if (alertaEl.querySelector('.alergia-med')) alertaEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    // 8.42: si el paciente es alérgico a algo de la lista se avisa, y el médico lo elimina o lo deja
+    async function pintarAlergias() {
+      const al = leer('ALERGIA_MED'), meds = leerM(), r = al.trim() ? await Nucleo.alergiasRevisar(al, meds) : { avisos: [], nota: '' };
+      if (al !== leer('ALERGIA_MED') || meds !== leerM()) return;   // cambió mientras se revisaba: esa otra revisión pinta
+      alertaEl.textContent = '';
+      alertaEl.hidden = !r.avisos.length && !r.nota;
+      if (r.avisos.length) alertaEl.append(h('div.alergia-titulo', 'PACIENTE ALÉRGICO: REVISE ESTOS MEDICAMENTOS'));
+      for (const [m, motivo] of r.avisos) {
+        const k = m + '|' + motivo, dejado = dejados.has(k);
+        alertaEl.append(h('div.alergia-med', h('b', m), h('div', motivo + (dejado ? ' · USTED DECIDIÓ DEJARLO' : '')),
+          h('div.egresos-fila' + (dejado ? '.una' : ''), h('button.cat-categoria.alergia-quitar', { type: 'button', 'aria-label': 'Eliminar ' + m, onclick: async () => {
+            const antes = leerM(), limpio = antes === puesto;
+            poner(await Nucleo.alergiasQuitar(antes, m));
+            if (limpio) puesto = leerM();
+            cambio(c.clave); actualizarAvance(); pintarOpciones();
+          } }, 'ELIMINAR'), dejado ? null : h('button.cat-categoria', { type: 'button', 'aria-label': 'Dejar ' + m, onclick: () => { dejados.add(k); pintarAlergias(); } }, 'DEJARLO'))));
+      }
+      if (r.nota) alertaEl.append(h('div', r.nota));
+    }
+    actual.revisarAlergias = pintarAlergias;
+    async function pintarOpciones() {
+      await pintarAlergias();
+      if (!base) return;
+      const meds = leerM(), op = meds ? await Nucleo.egresoOpciones(meds) : { grupos: [], activas: [] }, act = op.activas;
+      opcionesPre.textContent = '';
+      opcionesPre.hidden = guardarBt.hidden = !meds;
+      for (const [titulo, ops] of op.grupos) {
+        const fila = h('div.egresos-fila' + (ops.length === 3 ? '.tres' : ops.length === 1 ? '.una' : ''));
+        for (const o of ops) fila.append(h('button.cat-categoria' + (act.includes(o) ? '.activa' : ''), { type: 'button', 'aria-pressed': String(act.includes(o)), onclick: async () => {
+          const antes = leerM(), limpio = antes === puesto;
+          poner(await Nucleo.egresoCambiar(antes, o));
+          if (limpio) puesto = leerM();
+          cambio(c.clave); actualizarAvance(); pintarOpciones();
+        } }, o));
+        opcionesPre.append(h('div.etiqueta-suave', titulo), fila);
+      }
+    }
+    function pintarPre() {
+      pre.textContent = '';
+      pre.append(h('div.etiqueta-suave', 'EGRESOS PREDETERMINADOS (UN TOQUE LLENA TODO)'));
+      let fila = null, caso = '';
+      for (const [cs, variante, m] of base) {
+        if (cs !== caso) { caso = cs; fila = h('div.egresos-fila' + (base.filter((x) => x[0] === cs).length === 1 ? '.una' : '')); pre.append(h('div.egreso-caso', cs), fila); }
+        fila.append(h('button.cat-med', { type: 'button', 'aria-label': `${cs}: ${variante}`, onclick: () => llenar(`${cs} - ${variante}`, m) }, variante));
+      }
+      if (mios().length) pre.append(h('div.egreso-caso', 'MIS PREDETERMINADOS'));
+      for (const x of mios()) pre.append(h('div.egreso-propio', h('button.cat-med', { type: 'button', onclick: () => llenar(x.nombre, x.meds) }, x.nombre),
+        h('button.quitar', { type: 'button', 'aria-label': 'Eliminar predeterminado ' + x.nombre, onclick: async () => {
+          if (!await confirmar(`¿Eliminar este predeterminado?\n\n${x.nombre}`, 'Eliminar')) return;
+          await Almacen.marcarBorrado('a:' + x.id);
+          await guardarMios(mios().filter((y) => y.id !== x.id)); pintarPre();
+        } }, icono('cerrar'))));
+    }
+    async function guardarPre() {
+      const meds = leerM();
+      if (!meds) { aviso('Primero agregue los medicamentos'); return; }
+      const nombre = mayus((prompt('Nombre del predeterminado (ej: HERNIA INGUINAL - CEFADROXILO)') || '').trim());
+      if (!nombre) return;
+      const igual = mios().find((x) => x.nombre === nombre);
+      if (igual) {
+        if (!await confirmar(`Ya tiene un predeterminado con ese nombre. ¿Reemplazarlo?\n\n${nombre}`, 'Reemplazar')) return;
+        await Almacen.marcarBorrado('a:' + igual.id);
+      }
+      await guardarMios([...mios().filter((x) => x.nombre !== nombre), { id: 'eg' + Date.now(), nombre, meds }]);
+      puesto = meds; pintarPre(); aviso('Predeterminado guardado');
+    }
+    const guardarBt = boton('Guardar como predeterminado', 'guardar', 'marino', guardarPre);
+    guardarBt.classList.add('egreso-guardar'); guardarBt.hidden = true;
+    Nucleo.egresosPredeterminados().then((b) => { base = b; pintarPre(); pintarOpciones(); });
+    caja.append(pre, alertaEl, opcionesPre, datalist, filas, guardarBt, boton('Agregar medicamento', 'mas', 'marino', () => agregar('', '', '', true)));
     const sinCambio = actual.sucio;
     poner(valor);
     actual.sucio = sinCambio;
-    return { el: caja, leer: leerM, escribir: poner };
+    return { el: caja, leer: leerM, escribir: (v) => { poner(v); pintarOpciones(); } };
   }
 
   // ------------------------------------------------------------------ construcción
@@ -583,7 +665,7 @@ const Editor = (() => {
   // ------------------------------------------------------------------ avance
 
   function seccionCompleta(s) {
-    return s.claves.some((k) => { const v = leer(k).trim(); return v && v !== 'NO' && v !== (s.iniciales[k] || '').trim(); });
+    return s.claves.some((k) => { if (k === 'ALERGIA_MED') return false; const v = leer(k).trim(); return v && v !== 'NO' && v !== (s.iniciales[k] || '').trim(); });
   }
   function actualizarAvance() {
     const st = actual;

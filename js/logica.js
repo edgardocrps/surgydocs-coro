@@ -1,6 +1,6 @@
 // 7.0: lógica de las pantallas (igual que Android): fechas, perfil, carpetas del paciente y agenda.
 
-const VERSION = '8.41.0';
+const VERSION = '8.42.0';
 
 // ------------------------------------------------------------------ fechas
 const Fecha = (() => {
@@ -252,7 +252,9 @@ const INFO = {
   BALANCE: ['mod_curvas', 'BALANCE HÍDRICO', 'Ingresos, egresos, balance y diuresis horaria', '1 hoja: tabla de ingresos y egresos con el balance calculado, diuresis por hora y por kilo y pérdidas insensibles'],
   NPT: ['mod_npt', 'NUTRICIÓN PARENTERAL', 'GEB, GET, volúmenes, bolsa EVA y órdenes', '1–2 hojas: cálculo con su formato (GEB, GET, requerimientos, volúmenes, velocidad) e indicación; órdenes con hidratación ajustada'],
   EVOLUCION: ['mod_evolucion', 'EVOLUCIÓN', 'Evolución diaria y órdenes médicas', '2 hojas: evolución médica (días, diagnósticos, tratamiento, SOAP, plan) y órdenes médicas'],
-  EGRESO: ['mod_egreso', 'EGRESO', 'Récipe, indicaciones, resumen y alta', '3 hojas: récipe, indicaciones, cita y reposo o referencia; resumen de egreso (original y copia); órdenes de alta'],
+  EGRESO: ['mod_egreso', 'EGRESO', 'Récipe, indicaciones, resumen y alta', typeof INSTITUCION !== 'undefined' && INSTITUCION.clave === 'coro'
+    ? '2 hojas: récipe, indicaciones, cita y reposo o referencia; resumen de egreso (original y copia)'
+    : '3 hojas: récipe, indicaciones, cita y reposo o referencia; resumen de egreso (original y copia); órdenes de alta'],
   EVAL_SEMINARIO: ['mod_informe', 'SEMINARIO', 'Evaluación UNEFM de seminarios (hasta 8 personas)', '1 hoja horizontal: 8 participantes, fecha, materia, nombre de la actividad y criterios de ponderación'],
   EVAL_FICHAS: ['mod_referencia', 'FICHAS / ARTÍCULOS', 'Presentación de fichas o artículos médicos (hasta 8 personas)', '1 hoja horizontal: 8 participantes, fecha, materia, tema y criterios de ponderación'],
   EVAL_REVISTA: ['mod_evolucion', 'REVISTA MÉDICA', 'Evaluación UNEFM de revista médica (hasta 8 personas)', '1 hoja horizontal: 8 participantes, fecha, docentes evaluadores y criterios completos'],

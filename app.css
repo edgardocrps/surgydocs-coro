@@ -395,3 +395,25 @@ textarea.campo { resize: vertical; min-height: 84px; line-height: 1.4; }
 .hoja.lote > *:not(.hoja-lista) { flex: none; }
 .hoja.lote > .hoja-lista { min-height: 0; }
 .lote-pie.vacio .boton { opacity: .5; }
+/* 8.42: egresos predeterminados */
+.egresos-pre { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.egreso-propio { display: flex; align-items: center; gap: 6px; }
+.egreso-propio .cat-med { flex: 1; min-width: 0; }
+.egresos-opciones { margin-bottom: 12px; }
+.egresos-opciones .etiqueta-suave { margin-top: 6px; }
+.egresos-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.egresos-fila.una { grid-template-columns: 1fr; }
+.egresos-fila.tres { grid-template-columns: 1fr 1fr 1fr; }
+.egreso-caso { font-size: 12.5px; font-weight: 800; padding: 4px 4px 0; }
+.egresos-fila .cat-med { text-align: center; }
+.egresos-fila .cat-categoria, .egresos-pre .cat-med { min-height: 44px; }
+/* 8.42: aviso de alergia en el récipe */
+.alergia { border: 2px solid #c62828; border-radius: 14px; background: var(--sup); color: var(--texto); padding: 12px; margin-bottom: 12px; font-size: 12.5px; }
+.alergia[hidden] { display: none; }
+.alergia-titulo { font-weight: 800; }
+.alergia-med { padding: 8px 0; }
+.alergia-med .egresos-fila { margin-top: 6px; }
+.egresos-fila .alergia-quitar { background: #c62828 !important; color: #fff !important; }
+.egreso-guardar { margin-bottom: 8px; }
+.egreso-guardar[hidden] { display: none; }
+.egresos-fila .cat-categoria { text-align: center; }

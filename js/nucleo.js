@@ -46,6 +46,11 @@ const Nucleo = (() => {
     cedula: (t) => llamar('cedula', t),
     vademecumNombres: (propios) => json('vademecumNombres', propios || '[]'),
     vademecumBuscar: (n, propios) => json('vademecumBuscar', n, propios || '[]'),
+    egresosPredeterminados: () => json('egresosPredeterminados'),
+    egresoOpciones: (meds) => json('egresoOpciones', meds),
+    egresoCambiar: (meds, opcion) => llamar('egresoCambiar', meds, opcion),
+    alergiasRevisar: (alergia, meds) => json('alergiasRevisar', alergia, meds),
+    alergiasQuitar: (meds, m) => llamar('alergiasQuitar', meds, m),
     vademecumRecordar: (propios, meds) => llamar('vademecumRecordar', propios || '[]', meds),
   };
 })();
